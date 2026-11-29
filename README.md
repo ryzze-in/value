@@ -1,1 +1,223 @@
 # value
+
+**Privates Edelmetall-Portfolio für den Desktop – verschlüsselt, lokal, plattformübergreifend.**
+
+value verwaltet Münzen und Barren aus Gold, Silber und Platin, berechnet den aktuellen
+Metallwert aus Online-Kursen und zeigt – bei hinterlegten Kaufdaten – Einstand, Gewinn und
+Wertverlauf. Alle Portfoliodaten liegen in einer einzelnen, passwortgeschützten Datei, die
+sich über OneDrive, Dropbox, pCloud oder einen beliebigen anderen Dateidienst synchronisieren
+lässt.
+
+![Portfolio-Übersicht](docs/screenshots/dashboard.png)
+
+| Wertverlauf | Einstellungen |
+| --- | --- |
+| ![Wertverlauf](docs/screenshots/history.png) | ![Einstellungen](docs/screenshots/settings.png) |
+
+| Anmeldung | Position erfassen |
+| --- | --- |
+| ![Willkommen](docs/screenshots/welcome.png) | ![Position erfassen](docs/screenshots/holding.png) |
+
+## Funktionen
+
+- **Bestand erfassen:** typische Münzen und Barren (Krügerrand, Maple Leaf, Eagle,
+  Philharmoniker, Britannia, Panda, Sovereign, Vreneli u. a.) sowie freie Positionen.
+- **Feingewicht & Aufschlag:** Bewertung nach Feingewicht; Sammler-/Händleraufschlag pro
+  Position optional.
+- **Aktueller Wert:** Spotpreise für Gold, Silber und Platin, umgerechnet in EUR, USD, CHF
+  oder GBP über tägliche ECB-Referenzkurse.
+- **Kaufdaten:** Kaufdatum und Gesamtpreis optional. Daraus ergeben sich Einstand,
+  Buchgewinn/-verlust und Rendite.
+- **Wertverlauf:** historische Portfolioentwicklung mit Einstandslinie, Zeiträume 1 M, 6 M,
+  1 J, 5 J und Max.
+- **Datenquellenverwaltung:** Quellen priorisieren, aktivieren, testen, bearbeiten und eigene
+  JSON-/CSV-Schnittstellen hinzufügen.
+- **Verschlüsselte Einzeldatei:** AES-256-GCM mit scrypt-Schlüsselableitung; automatische
+  Speicherung und `.bak`-Sicherung.
+- **Lokal & offline:** keine Konten, keine Cloud, keine Telemetrie. Nur Kursabfragen gehen
+  ins Internet.
+
+## Datenquellen
+
+| Quelle | Zweck | Schlüssel | Standard |
+| --- | --- | --- | --- |
+| Yahoo Finance | Tageshistorie + Kurse (GC=F, SI=F, PL=F) | nein | aktiv |
+| Gold-API.com | aktuelle Spotpreise XAU/XAG/XPT | nein | aktiv (Fallback) |
+| Goldprice.org | aktuelle Spotpreise Gold/Silber | nein | aktiv (Fallback) |
+| Stooq (CSV) | Tageshistorie | nein | inaktiv (Bot-Schutz) |
+| Frankfurter / ECB | historische Wechselkurse | nein | fest integriert |
+
+Ausführliche Bewertung, Parser-Details und rechtliche Hinweise:
+[docs/datenquellen.md](docs/datenquellen.md).
+
+> Kurse sind indikativ, keine Anlageberatung. Yahoo-Futures können vom Spotpreis abweichen.
+> LBMA-Benchmarks sind lizenzpflichtig und nicht enthalten.
+
+## Installation (Entwicklung)
+
+Voraussetzungen: **Node.js ≥ 22.12**, npm ≥ 10.
+
+```powershell
+npm install
+npm run dev
+```
+
+Weitere Skripte:
+
+```powershell
+npm test          # Unit-Tests (Parser, Verschlüsselung, Bewertung)
+npm run typecheck # TypeScript-Prüfung
+npm run build     # Produktions-Build nach out/
+npm run dist      # Windows-Installer + Portable unter release/
+npm run dist:mac  # macOS DMG
+npm run dist:linux# Linux AppImage
+```
+
+Der Electron-Binary-Download (ca. 160 MB) erfolgt automatisch beim `npm install`
+(postinstall). Für aktuelle Kurse und Historie wird eine Internetverbindung benötigt.
+
+### Fertige Windows-Builds
+
+```powershell
+npm run dist
+```
+
+erzeugt unter `release/`:
+
+- `value-0.1.0-setup.exe` – Installer
+- `value-0.1.0-portable.exe` – portable Anwendung
+
+Die Builds sind nicht code-signiert; Windows SmartScreen kann daher warnen.
+Falls `electron-builder` den Electron-Download nicht abschließen kann, lässt sich die
+bereits installierte Distribution verwenden:
+
+```powershell
+npx electron-builder --win --config.electronDist=node_modules/electron/dist
+```
+
+## Erste Schritte
+
+1. **Neues Portfolio** anlegen und einen Speicherort wählen. Für Synchronisation empfiehlt
+   sich ein Ordner in OneDrive/Dropbox/pCloud.
+2. Ein **Passwort** vergeben. Es schützt die Datei und kann nicht wiederhergestellt werden.
+3. **Position hinzufügen:** Münze/Barren aus dem Katalog wählen oder eigene Werte eingeben,
+   Anzahl und Feingewicht prüfen.
+4. Optional **Kaufdaten** aktivieren: Datum, Gesamtpreis und Währung.
+5. Fertig – Dashboard, Preiskarten und Wertverlauf aktualisieren sich automatisch.
+
+Zum Ausprobieren lässt sich im leeren Portfolio ein **Beispielportfolio** laden.
+
+## Verschlüsselung & Dateiformat
+
+Die Datei `*.value` ist ein JSON-Umschlag:
+
+```json
+{
+  "format": "value-portfolio",
+  "version": 1,
+  "kdf": { "name": "scrypt", "n": 32768, "r": 8, "p": 1, "salt": "…" },
+  "cipher": { "name": "aes-256-gcm", "iv": "…", "tag": "…" },
+  "payload": "…"
+}
+```
+
+- **Schlüsselableitung:** scrypt (N = 32768, r = 8, p = 1), 32-Byte-Schlüssel,
+  16-Byte-Salt.
+- **Verschlüsselung:** AES-256-GCM, 12-Byte-IV, 16-Byte-Auth-Tag, AAD
+  `value-portfolio:v1`.
+- Der Schlüssel wird nur im Hauptprozess gehalten, solange das Portfolio entsperrt ist.
+  Das Passwort selbst wird **nie** gespeichert oder übertragen.
+- Beim Speichern wird zuerst eine `.bak`-Kopie der vorherigen Version angelegt, dann
+  atomar über eine temporäre Datei ersetzt.
+- **Keine Wiederherstellung:** Passwort verloren = Daten verloren. Bitte zusätzlich
+  regelmäßig Backups der Datei anlegen.
+
+### Synchronisation
+
+Die Datei ist bewusst ein einzelnes Artefakt. Sie kann in einem synchronisierten Ordner
+liegen. Wichtig:
+
+- Nicht gleichzeitig auf mehreren Geräten bearbeiten (Last-Write-Wins-Konflikte).
+- Bei Konflikten die Synchronisations-Versionen prüfen; `.bak` und der Cloud-Dateiversionsverlauf
+  helfen.
+- Der App-Name, die Quelldefinitionen und die Einstellungen liegen **innerhalb** der
+  verschlüsselten Datei und werden mit synchronisiert.
+- Der Kurs-Cache liegt separat unter dem Electron-Benutzerdatenverzeichnis und enthält keine
+  Portfolioinhalte.
+
+## Eigene Datenquellen
+
+Unter **Einstellungen → Datenquellen → Quelle hinzufügen** stehen die Typen
+„Eigene JSON-API“ und „Eigene CSV-Quelle“ zur Verfügung.
+
+URL-Platzhalter: `{metal}` (XAU/XAG/XPT), `{metalLower}`, `{from}`, `{to}`,
+`{fromUnix}`, `{toUnix}`, `{today}`.
+
+Beispiel JSON:
+
+```json
+{
+  "currentUrl": "https://api.example.com/spot/{metal}",
+  "historyUrl": "https://api.example.com/history/{metal}?start={from}&end={to}",
+  "currentPath": "data.price",
+  "historyPath": "data.prices",
+  "datePath": "date",
+  "valuePath": "close",
+  "dateFormat": "auto",
+  "unit": "oz",
+  "metals": "gold,silver,platinum",
+  "headers": "Authorization: Bearer TOKEN"
+}
+```
+
+- Preise werden als **USD je Feinunze, Gramm oder Kilogramm** erwartet (`unit`).
+- `datePath`/`valuePath` gelten bei der Historie relativ zu jedem Listeneintrag, beim
+  aktuellen Kurs relativ zum Wurzelobjekt.
+- Eigene Quellen werden erst nach einem erfolgreichen Test als zuverlässig markiert; die
+  Reihenfolge in der Liste ist die Fallback-Reihenfolge.
+
+## Architektur
+
+```
+src/
+  main/        Electron-Hauptprozess: Fenster, IPC, Vault, HTTP/Cache
+    vault.ts   AES-GCM/scrypt, atomisches Speichern, Sessions
+    market.ts  Quellen-Fallback, Kurse, Historie, FX, Cache
+    ipc.ts     typisierte IPC-Endpunkte
+  preload/     contextBridge-API für den Renderer
+  shared/      Domänenlogik (auch von Tests genutzt)
+    catalog.ts Münz-/Barrenkatalog
+    valuation.ts Bewertung, Zusammenfassung, Verlauf
+    schema.ts  Zod-Validierung der Portfoliodatei
+    sources/   Adapter und Parser
+  renderer/    React-UI (Dashboard, Verlauf, Einstellungen)
+tests/         Vitest-Unit-Tests
+docs/          Quellenrecherche und Screenshots
+```
+
+Technik: Electron 45, React 19, TypeScript, Vite/electron-vite, Zustand, Recharts, Zod.
+
+## Tests
+
+```powershell
+npm test
+```
+
+Abgedeckt: Vault-Roundtrip, falsches Passwort, Passwortwechsel, Backup, Parsergenauigkeit
+(Yahoo, Gold-API, Goldprice, Stooq, generische JSON-/CSV-Quellen), Währungsumrechnung,
+Bewertung, Tagesveränderung, Verlauf und Schema-Validierung.
+
+## Bekannte Grenzen / Roadmap
+
+- Standardhistorie nutzt COMEX-Futures (Yahoo) als Näherung; Spot-Historie über eine
+  lizenzierte Quelle wäre genauer.
+- Edelmetall-Steuern, Gebühren, Splits und Teilverkäufe sind noch nicht modelliert.
+- Noch keine Import-/Export-Funktion (CSV/PDF) und keine Mehrwährungsposition pro Kauf
+  jenseits der vier unterstützten Währungen.
+- Kein automatischer Abgleich von Seriennummern oder Zertifikaten.
+- Kein Cloud-Sync-Dienst integriert – bewusst als Datei gelöst.
+
+## Lizenz / Status
+
+Privates Projekt unter `ryzze-in/value`. Version 0.1.0. Nutzung auf eigene Verantwortung;
+Datenquellen unterliegen den Bedingungen der jeweiligen Anbieter.

@@ -1,0 +1,94 @@
+import { z } from 'zod'
+import {
+  CURRENCIES,
+  ITEM_KINDS,
+  METALS,
+  SOURCE_ADAPTERS,
+  THEMES,
+  type AppData,
+  type SourceConfig
+} from './types'
+
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Datum muss YYYY-MM-DD entsprechen')
+  .refine((value) => {
+    const parsed = new Date(`${value}T00:00:00.000Z`)
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
+  }, 'Ungültiges Kalenderdatum')
+
+const isoDateTime = z
+  .string()
+  .min(1)
+  .refine((value) => !Number.isNaN(Date.parse(value)), 'Ungültiger Zeitstempel')
+
+const currencySchema = z.enum(CURRENCIES)
+const metalSchema = z.enum(METALS)
+
+export const SourceConfigSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1).max(120),
+  adapter: z.enum(SOURCE_ADAPTERS),
+  enabled: z.boolean(),
+  priority: z.number().int().min(0).max(10000),
+  options: z.record(z.string(), z.string())
+})
+
+export const PurchaseSchema = z.object({
+  date: isoDate,
+  total: z.number().finite().min(0),
+  currency: currencySchema
+})
+
+export const HoldingSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1).max(200),
+  kind: z.enum(ITEM_KINDS),
+  metal: metalSchema,
+  catalogId: z.string().optional(),
+  quantity: z.number().finite().positive(),
+  fineWeightG: z.number().finite().positive(),
+  purity: z.number().finite().gt(0).max(1),
+  premiumPct: z.number().finite().min(-100).max(1000),
+  purchase: PurchaseSchema.optional(),
+  note: z.string().max(2000).optional(),
+  addedAt: isoDateTime
+})
+
+export const SettingsSchema = z.object({
+  currency: currencySchema,
+  theme: z.enum(THEMES),
+  refreshMinutes: z.number().int().min(0).max(1440),
+  sources: z.array(SourceConfigSchema).max(50)
+})
+
+export const AppDataSchema = z.object({
+  schemaVersion: z.literal(1),
+  createdAt: isoDateTime,
+  updatedAt: isoDateTime,
+  settings: SettingsSchema,
+  holdings: z.array(HoldingSchema).max(5000)
+})
+
+export function parseAppData(input: unknown): AppData {
+  const result = AppDataSchema.safeParse(input)
+  if (!result.success) {
+    throw new Error(`Ungültige Portfoliodaten: ${z.prettifyError(result.error)}`)
+  }
+  return result.data as AppData
+}
+
+export function ensureUniqueSourceIds(sources: SourceConfig[]): SourceConfig[] {
+  const seen = new Set<string>()
+  const result: SourceConfig[] = []
+  for (const source of sources) {
+    let id = source.id
+    let suffix = 2
+    while (seen.has(id)) {
+      id = `${source.id}-${suffix++}`
+    }
+    seen.add(id)
+    result.push({ ...source, id })
+  }
+  return result
+}
