@@ -1,4 +1,4 @@
-import type { AppData, Holding, Settings, SourceConfig } from './types'
+import { METALS, type AppData, type Holding, type Settings, type SourceConfig } from './types'
 import { catalogItem } from './catalog'
 
 export const DEFAULT_SOURCES: SourceConfig[] = [
@@ -50,8 +50,11 @@ export function defaultSettings(): Settings {
   return {
     currency: 'EUR',
     theme: 'dark',
+    language: 'de',
     refreshMinutes: 15,
     retailEnabled: true,
+    visibleMetals: [...METALS],
+    overviewRange: '3M',
     sources: DEFAULT_SOURCES.map((source) => ({
       ...source,
       options: { ...source.options }

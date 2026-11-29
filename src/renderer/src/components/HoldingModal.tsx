@@ -20,6 +20,8 @@ import { eurToCurrency, todayKey } from '@shared/valuation'
 import { useApp } from '../store'
 import { displayMetalPrice } from '../lib/derive'
 import { errorText, formatGrams, formatMoney, formatNumber, formatPercent } from '../lib/format'
+import { useI18n } from '../lib/useI18n'
+import { catalogDisplayName } from '../lib/catalogNames'
 import { CatalogCombobox } from './CatalogCombobox'
 import { MetalBadge } from './MetalBadge'
 
@@ -111,6 +113,7 @@ export function HoldingModal({
   const updateHolding = useApp((state) => state.updateHolding)
   const sellHolding = useApp((state) => state.sellHolding)
   const pushToast = useApp((state) => state.pushToast)
+  const { t } = useI18n()
   const currency = data?.settings.currency ?? 'EUR'
   const retailEnabled = data?.settings.retailEnabled ?? true
   const [form, setForm] = useState<FormState>(() => initialForm(holding, currency))
@@ -166,7 +169,7 @@ export function HoldingModal({
     if (!retailEnabled) {
       setRetailQuote(undefined)
       setRetailLoading(false)
-      setRetailError('Händlerpreise sind in den Einstellungen deaktiviert.')
+      setRetailError(t('holding.priceUnavailable'))
       return
     }
     const cached = market.retail[catalogId]
@@ -193,7 +196,7 @@ export function HoldingModal({
         setRetailQuote(quote)
         if (!quote) {
           setRetailError(
-            result.warnings[0]?.message ?? 'Für diesen Artikel ist derzeit kein Händlerpreis verfügbar.'
+            result.warnings[0]?.message ?? t('holding.priceUnavailable')
           )
         }
       })
@@ -320,7 +323,7 @@ export function HoldingModal({
       catalogId: entry.id,
       metal: entry.metal,
       kind: entry.kind,
-      name: entry.name,
+      name: catalogDisplayName(entry.id, entry.name, t),
       fineWeight: String(entry.fineWeightG),
       purity: purityToPercent(entry.purity),
       priceMode: retailAvailable && retailEnabled ? 'ask' : 'melt'
@@ -357,8 +360,7 @@ export function HoldingModal({
         catalogId: group.catalogId ?? '',
         metal: group.metal,
         kind: group.kind,
-        name: group.name,
-        fineWeight: String(group.fineWeightG),
+        name: catalogDisplayName(group.catalogId, group.name, t),        fineWeight: String(group.fineWeightG),
         purity: purityToPercent(group.purity),
         priceMode: retailAvailable ? 'bid' : 'melt'
       }))
@@ -396,32 +398,35 @@ export function HoldingModal({
 
   function submitSale(): void {
     if (!saleGroup) {
-      setError('Bitte eine vorhandene Position auswählen.')
+      setError(t('holding.saleErrorPosition'))
       return
     }
     if (!Number.isFinite(saleQuantityNumber) || saleQuantityNumber <= 0) {
-      setError('Die Verkaufsmenge muss größer als 0 sein.')
+      setError(t('holding.saleErrorQuantity'))
       return
     }
     if (saleQuantityNumber > saleGroup.quantity + 1e-9) {
       setError(
-        `Es sind nur ${formatNumber(saleGroup.quantity, 4)} Stück vorhanden – es können nicht ${formatNumber(saleQuantityNumber, 4)} verkauft werden.`
+        t('holding.saleErrorOversell', {
+          available: formatNumber(saleGroup.quantity, 4),
+          requested: formatNumber(saleQuantityNumber, 4)
+        })
       )
       return
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(saleDate) || saleDate > todayKey()) {
-      setError('Bitte ein gültiges Verkaufsdatum angeben.')
+      setError(t('holding.saleErrorDate'))
       return
     }
     if (!Number.isFinite(saleTotalNumber) || saleTotalNumber < 0) {
-      setError('Bitte einen gültigen Verkaufserlös angeben.')
+      setError(t('holding.saleErrorProceeds'))
       return
     }
 
     const sale: SaleRecord = {
       id: crypto.randomUUID(),
       date: saleDate,
-      name: saleGroup.name,
+      name: catalogDisplayName(saleGroup.catalogId, saleGroup.name, t),
       kind: saleGroup.kind,
       metal: saleGroup.metal,
       ...(saleGroup.catalogId ? { catalogId: saleGroup.catalogId } : {}),
@@ -437,7 +442,10 @@ export function HoldingModal({
     try {
       sellHolding(saleGroup.key, saleQuantityNumber, sale)
       pushToast(
-        `Verkauf erfasst: ${formatNumber(saleQuantityNumber, 4)} × ${saleGroup.name}.`,
+        t('portfolio.saleRecorded', {
+          quantity: formatNumber(saleQuantityNumber, 4),
+          name: catalogDisplayName(saleGroup.catalogId, saleGroup.name, t)
+        }),
         'success'
       )
       onClose()
@@ -450,35 +458,35 @@ export function HoldingModal({
 
   function submitBuy(): void {
     if (!form.name.trim()) {
-      setError('Bitte eine Bezeichnung angeben.')
+      setError(t('holding.errorName'))
       return
     }
     if (!Number.isFinite(quantity) || quantity <= 0) {
-      setError('Die Anzahl muss größer als 0 sein.')
+      setError(t('holding.errorQuantity'))
       return
     }
     if (!Number.isFinite(fineWeight) || fineWeight <= 0) {
-      setError('Das Feingewicht pro Stück muss größer als 0 sein.')
+      setError(t('holding.errorFineWeight'))
       return
     }
     const purity = parseNumber(form.purity) / 100
     if (!Number.isFinite(purity) || purity <= 0 || purity > 1) {
-      setError('Der Feingehalt muss zwischen 0 und 100 % liegen.')
+      setError(t('holding.errorPurity'))
       return
     }
     if (!Number.isFinite(premium) || premium < -100 || premium > 1000) {
-      setError('Der Aufschlag muss zwischen -100 % und 1000 % liegen.')
+      setError(t('holding.errorPremium'))
       return
     }
     let purchase: Holding['purchase']
     if (form.purchaseEnabled) {
       const total = parseNumber(form.purchaseTotal)
       if (!/^\d{4}-\d{2}-\d{2}$/.test(form.purchaseDate)) {
-        setError('Bitte ein gültiges Kaufdatum angeben.')
+        setError(t('holding.errorPurchaseDate'))
         return
       }
       if (!Number.isFinite(total) || total < 0) {
-        setError('Bitte einen gültigen Kaufpreis angeben.')
+        setError(t('holding.errorPurchasePrice'))
         return
       }
       purchase = {
@@ -510,10 +518,10 @@ export function HoldingModal({
     try {
       if (holding) {
         updateHolding(next)
-        pushToast('Position aktualisiert.', 'success')
+        pushToast(t('portfolio.positionUpdated'), 'success')
       } else {
         addHolding(next)
-        pushToast('Position hinzugefügt.', 'success')
+        pushToast(t('portfolio.positionAdded'), 'success')
       }
       onClose()
     } catch (saveError) {
@@ -542,10 +550,15 @@ export function HoldingModal({
         className="modal holding-modal"
         role="dialog"
         aria-modal="true"
-        aria-label={holding ? 'Position bearbeiten' : 'Position erfassen'}
+        aria-label={holding ? t('holding.titleEdit') : t('holding.titleAdd')}
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <button type="button" className="modal-close" onClick={onClose} aria-label="Schließen">
+        <button
+          type="button"
+          className="modal-close"
+          onClick={onClose}
+          aria-label={t('common.close')}
+        >
           <X size={18} />
         </button>
         <div className="modal-heading">
@@ -555,51 +568,45 @@ export function HoldingModal({
           <div>
             <span className="eyebrow">
               {holding
-                ? 'Bestand anpassen'
+                ? t('holding.eyebrowEdit')
                 : transaction === 'sell'
-                  ? 'Bestand reduzieren'
-                  : 'Neuer Bestand'}
+                  ? t('holding.eyebrowSell')
+                  : t('holding.eyebrowNew')}
             </span>
             <h2>
               {holding
-                ? 'Position bearbeiten'
+                ? t('holding.titleEdit')
                 : transaction === 'sell'
-                  ? 'Verkauf erfassen'
-                  : 'Position hinzufügen'}
+                  ? t('holding.titleSell')
+                  : t('holding.titleAdd')}
             </h2>
           </div>
         </div>
 
         {!holding && (
           <div className="transaction-toggle">
-            <div className="segmented full" role="group" aria-label="Kauf oder Verkauf">
+            <div className="segmented full" role="group" aria-label={`${t('holding.buy')} / ${t('holding.sell')}`}>
               <button
                 type="button"
                 className={transaction === 'buy' ? 'active' : ''}
                 onClick={() => changeTransaction('buy')}
               >
                 <ShoppingCart size={15} />
-                Kauf
+                {t('holding.buy')}
               </button>
               <button
                 type="button"
                 className={transaction === 'sell' ? 'active' : ''}
                 onClick={() => changeTransaction('sell')}
                 disabled={groups.length === 0}
-                title={
-                  groups.length === 0
-                    ? 'Noch keine Position vorhanden, aus der verkauft werden kann.'
-                    : undefined
-                }
+                title={groups.length === 0 ? t('holding.noPositionsToSell') : undefined}
               >
                 <Banknote size={15} />
-                Verkauf
+                {t('holding.sell')}
               </button>
             </div>
             <span className="transaction-hint">
-              {transaction === 'sell'
-                ? 'Verkauf reduziert den bestehenden Bestand.'
-                : 'Kauf legt eine neue Position an.'}
+              {transaction === 'sell' ? t('holding.sellHint') : t('holding.buyHint')}
             </span>
           </div>
         )}
@@ -607,24 +614,21 @@ export function HoldingModal({
         {transaction === 'buy' || holding ? (
           <>
             <div className="form-section">
-              <div className="form-section-title">Artikel</div>
+              <div className="form-section-title">{t('holding.article')}</div>
               <div className="form-grid">
                 <div className="field span-2">
-                  <label>Münze oder Barren suchen</label>
+                  <label>{t('holding.searchLabel')}</label>
                   <CatalogCombobox
                     value={form.catalogId}
                     retail={market.retail}
                     retailEnabled={retailEnabled}
                     onSelect={selectCatalog}
                   />
-                  <span className="field-hint">
-                    Autovervollständigung für Münzen und Barren – oder unten eine freie
-                    Bezeichnung eingeben.
-                  </span>
+                  <span className="field-hint">{t('holding.searchHint')}</span>
                 </div>
 
                 <div className="field">
-                  <label htmlFor="holding-metal">Metall</label>
+                  <label htmlFor="holding-metal">{t('holding.metal')}</label>
                   <select
                     id="holding-metal"
                     value={form.metal}
@@ -633,13 +637,13 @@ export function HoldingModal({
                   >
                     {METALS.map((metal) => (
                       <option key={metal} value={metal}>
-                        {metal === 'gold' ? 'Gold' : metal === 'silver' ? 'Silber' : 'Platin'}
+                        {t(`metal.${metal}`)}
                       </option>
                     ))}
                   </select>
                 </div>
                 <div className="field">
-                  <label htmlFor="holding-kind">Art</label>
+                  <label htmlFor="holding-kind">{t('holding.kind')}</label>
                   <select
                     id="holding-kind"
                     value={form.kind}
@@ -648,24 +652,24 @@ export function HoldingModal({
                   >
                     {ITEM_KINDS.map((kind) => (
                       <option key={kind} value={kind}>
-                        {kind === 'coin' ? 'Münze' : 'Barren'}
+                        {kind === 'coin' ? t('kind.coin') : t('kind.bar')}
                       </option>
                     ))}
                   </select>
                 </div>
 
                 <div className="field span-2">
-                  <label htmlFor="holding-name">Bezeichnung</label>
+                  <label htmlFor="holding-name">{t('holding.name')}</label>
                   <input
                     id="holding-name"
                     value={form.name}
                     onChange={(event) => update('name', event.target.value)}
-                    placeholder="z. B. Krügerrand 1 oz"
+                    placeholder={t('holding.namePlaceholder')}
                   />
                 </div>
 
                 <div className="field">
-                  <label htmlFor="holding-quantity">Anzahl</label>
+                  <label htmlFor="holding-quantity">{t('holding.quantity')}</label>
                   <input
                     id="holding-quantity"
                     inputMode="decimal"
@@ -674,27 +678,27 @@ export function HoldingModal({
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor="holding-weight">Feingewicht pro Stück (g)</label>
+                  <label htmlFor="holding-weight">{t('holding.fineWeight')}</label>
                   <input
                     id="holding-weight"
                     inputMode="decimal"
                     value={form.fineWeight}
                     onChange={(event) => update('fineWeight', event.target.value)}
-                    placeholder="z. B. 31,1035"
+                    placeholder={t('holding.fineWeightPlaceholder')}
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor="holding-purity">Feingehalt (%)</label>
+                  <label htmlFor="holding-purity">{t('holding.purity')}</label>
                   <input
                     id="holding-purity"
                     inputMode="decimal"
                     value={form.purity}
                     onChange={(event) => update('purity', event.target.value)}
-                    placeholder="z. B. 99,99"
+                    placeholder={t('holding.purityPlaceholder')}
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor="holding-premium">Aufschlag (%)</label>
+                  <label htmlFor="holding-premium">{t('holding.premium')}</label>
                   <input
                     id="holding-premium"
                     inputMode="decimal"
@@ -705,13 +709,13 @@ export function HoldingModal({
                   />
                   <span className="field-hint">
                     {form.priceMode === 'melt'
-                      ? 'Für Sammler- oder Händleraufschlag über dem Metallwert.'
-                      : 'Wird bei Händlerpreis-Bewertung nicht verwendet.'}
+                      ? t('holding.premiumHint')
+                      : t('holding.premiumDisabled')}
                   </span>
                 </div>
 
                 <div className="field span-2">
-                  <label htmlFor="holding-price-mode">Bewertung dieser Position</label>
+                  <label htmlFor="holding-price-mode">{t('holding.priceMode')}</label>
                   <select
                     id="holding-price-mode"
                     value={form.priceMode}
@@ -719,12 +723,12 @@ export function HoldingModal({
                       update('priceMode', event.target.value as FormState['priceMode'])
                     }
                   >
-                    <option value="melt">Metallwert (Spotpreis + Aufschlag)</option>
+                    <option value="melt">{t('holding.priceMode.melt')}</option>
                     <option
                       value="ask"
                       disabled={!retailEnabled || !hasGoldDeReference(form.catalogId)}
                     >
-                      Händlerverkaufspreis (GOLD.DE)
+                      {t('holding.priceMode.ask')}
                     </option>
                     <option
                       value="bid"
@@ -734,28 +738,29 @@ export function HoldingModal({
                         retailQuote?.bid === undefined
                       }
                     >
-                      Händlerankaufspreis (GOLD.DE)
+                      {t('holding.priceMode.bid')}
                     </option>
                   </select>
                   <span className="field-hint">
                     {retailLoading ? (
                       <span className="price-loading">
-                        <Loader2 size={12} className="spin" /> Händlerpreis wird geladen …
+                        <Loader2 size={12} className="spin" /> {t('holding.priceLoading')}
                       </span>
                     ) : retailQuote ? (
                       <>
-                        GOLD.DE: Verkauf {formatMoney(displayRetail(retailQuote.ask), currency)}
-                        {retailQuote.bid !== undefined
-                          ? ` · Ankauf ${formatMoney(displayRetail(retailQuote.bid), currency)}`
-                          : ' · kein Ankaufspreis verfügbar'}
-                        {retailQuote.date
-                          ? ` · ${retailQuote.date.split('-').reverse().join('.')}`
-                          : ''}
+                        {t('holding.priceInfo', {
+                          ask: formatMoney(displayRetail(retailQuote.ask), currency),
+                          bid:
+                            retailQuote.bid !== undefined
+                              ? formatMoney(displayRetail(retailQuote.bid), currency)
+                              : '–'
+                        })}
+                        {retailQuote.bid === undefined ? t('holding.priceNoBid') : ''}
                       </>
                     ) : form.catalogId && hasGoldDeReference(form.catalogId) ? (
-                      retailError ?? 'Kein Händlerpreis verfügbar – es wird der Metallwert verwendet.'
+                      retailError ?? t('holding.priceUnavailable')
                     ) : (
-                      'Für freie Positionen steht nur der Metallwert zur Verfügung.'
+                      t('holding.freePosition')
                     )}
                   </span>
                 </div>
@@ -764,16 +769,16 @@ export function HoldingModal({
 
             <div className="preview-strip">
               <div>
-                <span>Feingewicht gesamt</span>
+                <span>{t('holding.fineTotal')}</span>
                 <strong>{formatGrams(totalFine)}</strong>
               </div>
               <div>
                 <span>
                   {form.priceMode === 'melt' || retailDisplay === undefined
-                    ? 'Aktueller Metallwert'
+                    ? t('holding.currentMelt')
                     : form.priceMode === 'bid'
-                      ? 'Händlerankaufswert'
-                      : 'Händlerverkaufswert'}
+                      ? t('holding.dealerBidValue')
+                      : t('holding.dealerAskValue')}
                 </span>
                 <strong>{formatMoney(previewValue, currency)}</strong>
               </div>
@@ -781,10 +786,10 @@ export function HoldingModal({
                 <Info size={13} />
                 <span>
                   {form.priceMode === 'melt'
-                    ? 'Kurse inkl. gewähltem Aufschlag'
+                    ? t('holding.pricesPremium')
                     : retailDisplay === undefined
-                      ? 'Händlerpreis nicht verfügbar – Metallwert'
-                      : 'Aktueller GOLD.DE-Händlerpreis'}
+                      ? t('holding.dealerUnavailable')
+                      : t('holding.currentDealer')}
                 </span>
               </div>
             </div>
@@ -792,10 +797,8 @@ export function HoldingModal({
             <div className="form-section">
               <div className="form-section-title-row">
                 <div>
-                  <div className="form-section-title">Kaufdaten</div>
-                  <p className="form-section-note">
-                    Optional – damit werden Einstand, Gewinn und Wertverlauf berechnet.
-                  </p>
+                  <div className="form-section-title">{t('holding.purchaseData')}</div>
+                  <p className="form-section-note">{t('holding.purchaseHint')}</p>
                 </div>
                 <label className="switch">
                   <input
@@ -810,7 +813,7 @@ export function HoldingModal({
               {form.purchaseEnabled && (
                 <div className="form-grid purchase-grid">
                   <div className="field">
-                    <label htmlFor="holding-purchase-date">Kaufdatum</label>
+                    <label htmlFor="holding-purchase-date">{t('holding.purchaseDate')}</label>
                     <input
                       id="holding-purchase-date"
                       type="date"
@@ -820,17 +823,17 @@ export function HoldingModal({
                     />
                   </div>
                   <div className="field">
-                    <label htmlFor="holding-purchase-total">Kaufpreis gesamt</label>
+                    <label htmlFor="holding-purchase-total">{t('holding.purchaseTotal')}</label>
                     <input
                       id="holding-purchase-total"
                       inputMode="decimal"
                       value={form.purchaseTotal}
                       onChange={(event) => update('purchaseTotal', event.target.value)}
-                      placeholder="0,00"
+                      placeholder={t('common.numberPlaceholder')}
                     />
                   </div>
                   <div className="field">
-                    <label htmlFor="holding-purchase-currency">Währung</label>
+                    <label htmlFor="holding-purchase-currency">{t('common.currency')}</label>
                     <select
                       id="holding-purchase-currency"
                       value={form.purchaseCurrency}
@@ -840,7 +843,7 @@ export function HoldingModal({
                     >
                       {CURRENCIES.map((entry) => (
                         <option key={entry} value={entry}>
-                          {CURRENCY_LABELS[entry]}
+                          {t(`currency.${entry}`)}
                         </option>
                       ))}
                     </select>
@@ -850,31 +853,32 @@ export function HoldingModal({
             </div>
 
             <div className="field">
-              <label htmlFor="holding-note">Notiz (optional)</label>
+              <label htmlFor="holding-note">{t('holding.note')}</label>
               <input
                 id="holding-note"
                 value={form.note}
                 onChange={(event) => update('note', event.target.value)}
-                placeholder="Händler, Seriennummer, Zustand …"
+                placeholder={t('holding.notePlaceholder')}
               />
             </div>
           </>
         ) : (
           <>
             <div className="form-section">
-              <div className="form-section-title">Verkaufsposition</div>
+              <div className="form-section-title">{t('holding.salePosition')}</div>
               <div className="form-grid">
                 <div className="field span-2">
-                  <label htmlFor="sale-position">Position auswählen</label>
+                  <label htmlFor="sale-position">{t('holding.selectPosition')}</label>
                   <select
                     id="sale-position"
                     value={saleGroupKey}
                     onChange={(event) => selectSaleGroup(event.target.value)}
                   >
-                    <option value="">Bitte Position wählen …</option>
+                    <option value="">{t('holding.selectPositionPlaceholder')}</option>
                     {groups.map((group) => (
                       <option key={group.key} value={group.key}>
-                        {group.name} · {formatNumber(group.quantity, 4)} Stk. ·{' '}
+                        {catalogDisplayName(group.catalogId, group.name, t)} ·{' '}
+                        {formatNumber(group.quantity, 4)} {t('common.pieces')} ·{' '}
                         {formatGrams(group.fineWeightTotal)}
                       </option>
                     ))}
@@ -885,22 +889,25 @@ export function HoldingModal({
                   <div className="selected-position span-2">
                     <MetalBadge metal={saleGroup.metal} size={34} />
                     <div>
-                      <strong>{saleGroup.name}</strong>
+                      <strong>{catalogDisplayName(saleGroup.catalogId, saleGroup.name, t)}</strong>
                       <span>
-                        {saleGroup.kind === 'coin' ? 'Münze' : 'Barren'} ·{' '}
+                        {saleGroup.kind === 'coin' ? t('kind.coin') : t('kind.bar')} ·{' '}
                         {formatPercent(saleGroup.purity * 100, { digits: 2 })} ·{' '}
-                        {formatGrams(saleGroup.fineWeightG)} fein je Stück
+                        {formatGrams(saleGroup.fineWeightG)} {t('common.fine')}
                       </span>
                     </div>
                   </div>
                 )}
 
                 <div className="field">
-                  <label htmlFor="sale-quantity">Menge</label>
+                  <label htmlFor="sale-quantity">{t('holding.saleQuantity')}</label>
                   <span className={`stock-hint ${saleStockError ? 'negative' : ''}`}>
                     {saleGroup
-                      ? `Aktueller Bestand: ${formatNumber(saleGroup.quantity, 4)} Stück · ${formatGrams(saleGroup.fineWeightTotal)} fein`
-                      : 'Aktueller Bestand: –'}
+                      ? t('holding.currentStock', {
+                          quantity: formatNumber(saleGroup.quantity, 4),
+                          grams: formatGrams(saleGroup.fineWeightTotal)
+                        })
+                      : t('holding.stockUnavailable')}
                   </span>
                   <input
                     id="sale-quantity"
@@ -910,13 +917,15 @@ export function HoldingModal({
                   />
                   {saleStockError && saleGroup && (
                     <span className="field-hint negative">
-                      Nur {formatNumber(saleGroup.quantity, 4)} Stück im Bestand verfügbar.
+                      {t('holding.onlyAvailable', {
+                        quantity: formatNumber(saleGroup.quantity, 4)
+                      })}
                     </span>
                   )}
                 </div>
 
                 <div className="field">
-                  <label htmlFor="sale-price-mode">Preisbasis Verkauf</label>
+                  <label htmlFor="sale-price-mode">{t('holding.priceBasisSale')}</label>
                   <select
                     id="sale-price-mode"
                     value={form.priceMode}
@@ -933,33 +942,33 @@ export function HoldingModal({
                         retailQuote?.bid === undefined
                       }
                     >
-                      Händlerankaufspreis (GOLD.DE)
+                      {t('holding.priceBasisBid')}
                     </option>
                     <option
                       value="ask"
                       disabled={!retailEnabled || !hasGoldDeReference(form.catalogId)}
                     >
-                      Händlerverkaufspreis (GOLD.DE)
+                      {t('holding.priceBasisAsk')}
                     </option>
-                    <option value="melt">Metallwert (Spotpreis)</option>
+                    <option value="melt">{t('holding.priceBasisMelt')}</option>
                   </select>
                   <span className="field-hint">
                     {retailLoading ? (
                       <span className="price-loading">
-                        <Loader2 size={12} className="spin" /> Händlerpreis wird geladen …
+                        <Loader2 size={12} className="spin" /> {t('holding.priceLoading')}
                       </span>
                     ) : retailQuote ? (
-                      <>
-                        GOLD.DE: Ankauf{' '}
-                        {retailQuote.bid !== undefined
-                          ? formatMoney(displayRetail(retailQuote.bid), currency)
-                          : '–'}{' '}
-                        · Verkauf {formatMoney(displayRetail(retailQuote.ask), currency)}
-                      </>
+                      t('holding.priceInfo', {
+                        ask: formatMoney(displayRetail(retailQuote.ask), currency),
+                        bid:
+                          retailQuote.bid !== undefined
+                            ? formatMoney(displayRetail(retailQuote.bid), currency)
+                            : '–'
+                      })
                     ) : form.catalogId && hasGoldDeReference(form.catalogId) ? (
-                      retailError ?? 'Kein Händlerpreis verfügbar – Metallwert wird verwendet.'
+                      retailError ?? t('holding.priceUnavailable')
                     ) : (
-                      'Für diese Position ist kein Händlerpreis hinterlegt.'
+                      t('holding.priceBasisHint')
                     )}
                   </span>
                 </div>
@@ -968,32 +977,32 @@ export function HoldingModal({
 
             <div className="preview-strip sale-preview">
               <div>
-                <span>Verkaufsmenge</span>
+                <span>{t('holding.saleQuantity')}</span>
                 <strong>
                   {Number.isFinite(saleQuantityNumber)
-                    ? `${formatNumber(saleQuantityNumber, 4)} Stk. · ${formatGrams(saleFineTotal)}`
+                    ? `${formatNumber(saleQuantityNumber, 4)} ${t('common.pieces')} · ${formatGrams(saleFineTotal)}`
                     : '–'}
                 </strong>
               </div>
               <div>
-                <span>Verkaufserlös</span>
+                <span>{t('holding.saleProceeds')}</span>
                 <strong>{formatMoney(salePreviewTotal, saleCurrency)}</strong>
               </div>
               <div>
-                <span>Restbestand</span>
+                <span>{t('holding.remaining')}</span>
                 <strong>
                   {saleRemaining === undefined
                     ? '–'
-                    : `${formatNumber(Math.max(0, saleRemaining), 4)} Stk.`}
+                    : `${formatNumber(Math.max(0, saleRemaining), 4)} ${t('common.pieces')}`}
                 </strong>
               </div>
             </div>
 
             <div className="form-section">
-              <div className="form-section-title">Verkaufsdaten</div>
+              <div className="form-section-title">{t('holding.saleData')}</div>
               <div className="form-grid purchase-grid">
                 <div className="field">
-                  <label htmlFor="sale-date">Verkaufsdatum</label>
+                  <label htmlFor="sale-date">{t('holding.saleDate')}</label>
                   <input
                     id="sale-date"
                     type="date"
@@ -1003,7 +1012,7 @@ export function HoldingModal({
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor="sale-total">Verkaufspreis gesamt</label>
+                  <label htmlFor="sale-total">{t('holding.saleTotal')}</label>
                   <input
                     id="sale-total"
                     inputMode="decimal"
@@ -1012,7 +1021,7 @@ export function HoldingModal({
                       setSaleTotal(event.target.value)
                       setSaleTotalTouched(true)
                     }}
-                    placeholder="0,00"
+                    placeholder={t('common.numberPlaceholder')}
                   />
                   <span className="field-hint">
                     {saleTotalTouched && saleCalculatedTotal !== undefined ? (
@@ -1021,15 +1030,17 @@ export function HoldingModal({
                         className="link-button"
                         onClick={() => setSaleTotalTouched(false)}
                       >
-                        Vorschlag {formatMoney(saleCalculatedTotal, saleCurrency)} übernehmen
+                        {t('holding.saleTakeSuggestion', {
+                          value: formatMoney(saleCalculatedTotal, saleCurrency)
+                        })}
                       </button>
                     ) : (
-                      'Wird aus Preisbasis × Menge vorgeschlagen.'
+                      t('holding.saleSuggestion')
                     )}
                   </span>
                 </div>
                 <div className="field">
-                  <label htmlFor="sale-currency">Währung</label>
+                  <label htmlFor="sale-currency">{t('common.currency')}</label>
                   <select
                     id="sale-currency"
                     value={saleCurrency}
@@ -1037,7 +1048,7 @@ export function HoldingModal({
                   >
                     {CURRENCIES.map((entry) => (
                       <option key={entry} value={entry}>
-                        {CURRENCY_LABELS[entry]}
+                        {t(`currency.${entry}`)}
                       </option>
                     ))}
                   </select>
@@ -1051,7 +1062,7 @@ export function HoldingModal({
 
         <div className="modal-actions">
           <button type="button" className="button ghost" onClick={onClose}>
-            Abbrechen
+            {t('common.cancel')}
           </button>
           <button
             type="button"
@@ -1068,10 +1079,10 @@ export function HoldingModal({
           >
             {saving ? <Loader2 size={16} className="spin" /> : <Save size={16} />}
             {holding
-              ? 'Änderungen speichern'
+              ? t('holding.saveChanges')
               : transaction === 'sell'
-                ? 'Verkauf erfassen'
-                : 'Kauf erfassen'}
+                ? t('holding.saleButton')
+                : t('holding.saveBuy')}
           </button>
         </div>
       </div>

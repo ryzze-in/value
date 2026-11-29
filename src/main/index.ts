@@ -55,11 +55,23 @@ async function prepareDemoSession(): Promise<void> {
   if (app.isPackaged || process.env.VALUE_DEMO !== '1') return
   const demoPath = join(app.getPath('temp'), 'value-demo-portfolio.value')
   await rm(demoPath, { force: true })
-  await createVaultSession(
-    demoPath,
-    'demo-password',
-    process.env.VALUE_DEMO_EMPTY === '1' ? createEmptyData() : createSampleData()
-  )
+  const data = process.env.VALUE_DEMO_EMPTY === '1' ? createEmptyData() : createSampleData()
+  const language = process.env.VALUE_DEMO_LANGUAGE
+  if (language === 'en' || language === 'es' || language === 'fr' || language === 'de') {
+    data.settings.language = language
+  }
+  const range = process.env.VALUE_DEMO_RANGE
+  if (range === '1M' || range === '3M' || range === '6M' || range === '1Y' || range === '5Y' || range === 'MAX') {
+    data.settings.overviewRange = range
+  }
+  const metals = process.env.VALUE_DEMO_METALS
+  if (metals) {
+    const visible = metals
+      .split(',')
+      .filter((metal) => metal === 'gold' || metal === 'silver' || metal === 'platinum')
+    if (visible.length > 0) data.settings.visibleMetals = visible
+  }
+  await createVaultSession(demoPath, 'demo-password', data)
 }
 
 async function captureScreenshot(window: BrowserWindow): Promise<void> {
@@ -159,6 +171,18 @@ async function captureScreenshot(window: BrowserWindow): Promise<void> {
       if (!app.isPackaged && process.env.VALUE_DEMO_ACTION === 'add-source') {
         await window.webContents.executeJavaScript(
           `document.querySelector('.sources-card .button.primary')?.click()`
+        )
+        await new Promise((resolve) => setTimeout(resolve, 900))
+      }
+      if (!app.isPackaged && process.env.VALUE_DEMO_ACTION === 'password') {
+        await window.webContents.executeJavaScript(
+          `document.querySelector('.button-row .button.secondary.small')?.click()`
+        )
+        await new Promise((resolve) => setTimeout(resolve, 700))
+      }
+      if (!app.isPackaged && process.env.VALUE_DEMO_ACTION === 'lock') {
+        await window.webContents.executeJavaScript(
+          `document.querySelector('.lock-button')?.click()`
         )
         await new Promise((resolve) => setTimeout(resolve, 900))
       }

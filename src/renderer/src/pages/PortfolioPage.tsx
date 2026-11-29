@@ -7,17 +7,20 @@ import {
   RefreshCw,
   Sparkles
 } from 'lucide-react'
-import { METALS, type Holding } from '@shared/types'
-import { addDaysKey, downsample, todayKey } from '@shared/valuation'
+import { METALS, OVERVIEW_RANGES, type Holding, type OverviewRange } from '@shared/types'
+import { downsample } from '@shared/valuation'
 import { useApp } from '../store'
 import {
   deriveHistory,
   deriveSummary,
   deriveValuations,
   displayMetalPrice,
+  overviewRangeStart,
   sparklinePoints
 } from '../lib/derive'
 import { formatClock, formatGrams, formatMoney, formatPercent } from '../lib/format'
+import { useI18n } from '../lib/useI18n'
+import { catalogDisplayName } from '../lib/catalogNames'
 import { PageHeader } from '../components/PageHeader'
 import { MetalPriceCard } from '../components/MetalPriceCard'
 import { AllocationCard } from '../components/AllocationCard'
@@ -34,11 +37,14 @@ export function PortfolioPage(): React.JSX.Element {
   const deleteHolding = useApp((state) => state.deleteHolding)
   const loadSample = useApp((state) => state.loadSample)
   const pushToast = useApp((state) => state.pushToast)
+  const updateSettings = useApp((state) => state.updateSettings)
+  const { t, locale } = useI18n()
 
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<Holding | undefined>(undefined)
   const [deleting, setDeleting] = useState<Holding | undefined>(undefined)
 
+  const overviewRange = data?.settings.overviewRange ?? '3M'
   const summary = useMemo(() => (data ? deriveSummary(data, market) : null), [data, market])
   const valuations = useMemo(
     () => (data ? deriveValuations(data, market) : []),
@@ -46,13 +52,18 @@ export function PortfolioPage(): React.JSX.Element {
   )
   const trend = useMemo(() => {
     if (!data) return []
-    return downsample(deriveHistory(data, market, addDaysKey(todayKey(), -92)), 90)
-  }, [data, market])
+    const from = overviewRangeStart(overviewRange, data.holdings)
+    return downsample(deriveHistory(data, market, from), 150)
+  }, [data, market, overviewRange])
 
   if (!data || !summary) return <></>
 
   const currency = data.settings.currency
   const sales = data.sales ?? []
+  const visibleMetals = METALS.filter((metal) =>
+    data.settings.visibleMetals.includes(metal)
+  )
+  const displayedMetals = visibleMetals.length > 0 ? visibleMetals : [...METALS]
   const trendChange =
     trend.length > 1 && trend[0] && trend[trend.length - 1]
       ? trend[trend.length - 1]!.value - trend[0]!.value
@@ -64,14 +75,19 @@ export function PortfolioPage(): React.JSX.Element {
   const sourceLabel =
     [
       ...new Set(Object.values(market.quotes).map((quote) => quote?.sourceName)),
-      Object.keys(market.retail).length > 0 ? 'GOLD.DE Händlerpreise' : undefined
+      Object.keys(market.retail).length > 0 ? t('settings.retailTitle') : undefined
     ]
       .filter(Boolean)
-      .join(', ') || 'Spotpreise'
+      .join(', ') || t('nav.spotPrices')
   const hasHoldings = data.holdings.length > 0
   const gainPositive = (summary.gain ?? 0) >= 0
   const dayPositive = (summary.dayChange ?? 0) >= 0
   const missingCosts = summary.totalCount - summary.investedCount
+  const now = new Intl.DateTimeFormat(locale, {
+    weekday: 'long',
+    day: '2-digit',
+    month: 'long'
+  }).format(new Date())
 
   function openAdd(): void {
     setEditing(undefined)
@@ -83,21 +99,24 @@ export function PortfolioPage(): React.JSX.Element {
     setModalOpen(true)
   }
 
+  function setRange(range: OverviewRange): void {
+    updateSettings({ overviewRange: range })
+  }
+
   return (
     <div className="page">
       <PageHeader
-        eyebrow="Übersicht"
-        title="Portfolio"
+        eyebrow={t('portfolio.eyebrow')}
+        title={t('portfolio.title')}
         subtitle={
-          <>
-            {market.fetchedAt ? (
-              <>
-                Zuletzt aktualisiert um {formatClock(market.fetchedAt)} Uhr · Quellen: {sourceLabel}
-              </>
-            ) : (
-              <>Kurse werden geladen …</>
-            )}
-          </>
+          market.fetchedAt ? (
+            t('portfolio.subtitleUpdated', {
+              time: formatClock(market.fetchedAt),
+              sources: sourceLabel
+            })
+          ) : (
+            t('portfolio.subtitleLoading')
+          )
         }
         actions={
           <>
@@ -108,11 +127,11 @@ export function PortfolioPage(): React.JSX.Element {
               disabled={market.loading}
             >
               <RefreshCw size={16} className={market.loading ? 'spin' : ''} />
-              Aktualisieren
+              {t('common.refresh')}
             </button>
             <button type="button" className="button primary" onClick={openAdd}>
               <Plus size={16} />
-              Position
+              {t('portfolio.addPosition')}
             </button>
           </>
         }
@@ -131,57 +150,82 @@ export function PortfolioPage(): React.JSX.Element {
             <div className="hero-glow" />
             <div className="hero-top">
               <div>
-                <span className="eyebrow">Gesamtwert</span>
+                <span className="eyebrow">{t('portfolio.totalValue')}</span>
                 <div className="hero-value">{formatMoney(summary.currentValue, currency)}</div>
                 <div className="hero-day">
-                  <span className={`change-pill ${summary.dayChange === undefined ? 'flat' : dayPositive ? 'positive' : 'negative'}`}>
+                  <span
+                    className={`change-pill ${
+                      summary.dayChange === undefined
+                        ? 'flat'
+                        : dayPositive
+                          ? 'positive'
+                          : 'negative'
+                    }`}
+                  >
                     {summary.dayChange === undefined
-                      ? 'Tagesveränderung –'
-                      : `${formatMoney(summary.dayChange, currency, { sign: true })} heute (${formatPercent(summary.dayChangePct, { sign: true })})`}
+                      ? `${t('portfolio.dayChange')} –`
+                      : `${t('price.today', {
+                          value: formatMoney(summary.dayChange, currency, { sign: true })
+                        })} (${formatPercent(summary.dayChangePct, { sign: true })})`}
                   </span>
-                  <span className="hero-date">
-                    {new Intl.DateTimeFormat('de-DE', {
-                      weekday: 'long',
-                      day: '2-digit',
-                      month: 'long'
-                    }).format(new Date())}
-                  </span>
+                  <span className="hero-date">{now}</span>
                 </div>
               </div>
               <div className="hero-total-weight">
-                <span>Feingewicht</span>
+                <span>{t('portfolio.weight')}</span>
                 <strong>{formatGrams(summary.fineWeightTotal)}</strong>
               </div>
             </div>
 
             <div className="hero-stats">
               <div className="hero-stat">
-                <span>Einstand {missingCosts > 0 && <em>(bekannt)</em>}</span>
-                <strong>{summary.investedCount > 0 ? formatMoney(summary.invested, currency) : '–'}</strong>
+                <span>
+                  {t('portfolio.invested')}{' '}
+                  {missingCosts > 0 && <em>{t('portfolio.known')}</em>}
+                </span>
+                <strong>
+                  {summary.investedCount > 0 ? formatMoney(summary.invested, currency) : '–'}
+                </strong>
                 <small>
-                  {summary.investedCount} von {summary.totalCount} Positionen mit Kaufdaten
+                  {t('portfolio.positionsWithPurchase', {
+                    known: summary.investedCount,
+                    total: summary.totalCount
+                  })}
                 </small>
               </div>
               <div className="hero-stat">
-                <span>Gewinn / Verlust</span>
-                <strong className={summary.gain === undefined ? '' : gainPositive ? 'positive' : 'negative'}>
+                <span>{t('portfolio.gainLoss')}</span>
+                <strong
+                  className={
+                    summary.gain === undefined ? '' : gainPositive ? 'positive' : 'negative'
+                  }
+                >
                   {summary.gain === undefined
                     ? '–'
                     : `${formatMoney(summary.gain, currency, { sign: true })}`}
                 </strong>
-                <small className={summary.gain === undefined ? '' : gainPositive ? 'positive' : 'negative'}>
+                <small
+                  className={
+                    summary.gain === undefined ? '' : gainPositive ? 'positive' : 'negative'
+                  }
+                >
                   {summary.gainPct === undefined
-                    ? 'Kaufdaten ergänzen für Performance'
-                    : `${formatPercent(summary.gainPct, { sign: true })} seit Kauf`}
+                    ? t('portfolio.addPurchaseData')
+                    : t('portfolio.sincePurchase', {
+                        percent: formatPercent(summary.gainPct, { sign: true })
+                      })}
                 </small>
               </div>
               <div className="hero-stat">
-                <span>Metalle</span>
+                <span>{t('portfolio.metals')}</span>
                 <strong>{summary.allocations.length}</strong>
                 <small>
                   {METALS.filter((metal) => summary.fineWeightByMetal[metal] > 0)
-                    .map((metal) => `${metal === 'gold' ? 'Gold' : metal === 'silver' ? 'Silber' : 'Platin'} ${formatGrams(summary.fineWeightByMetal[metal])}`)
-                    .join(' · ') || 'Noch keine Bestände'}
+                    .map(
+                      (metal) =>
+                        `${t(`metal.${metal}`)} ${formatGrams(summary.fineWeightByMetal[metal])}`
+                    )
+                    .join(' · ') || t('portfolio.noHoldings')}
                 </small>
               </div>
             </div>
@@ -189,21 +233,41 @@ export function PortfolioPage(): React.JSX.Element {
             <div className="hero-trend">
               <div className="hero-trend-head">
                 <span>
-                  Wertentwicklung <em>letzte 90 Tage</em>
+                  {t('portfolio.trend')}{' '}
+                  <em>{t(`range.long.${overviewRange}`)}</em>
                 </span>
-                <strong
-                  className={
-                    trendChangePct === undefined
-                      ? 'flat'
-                      : trendChangePct >= 0
-                        ? 'positive'
-                        : 'negative'
-                  }
-                >
-                  {trendChange === undefined
-                    ? '–'
-                    : `${formatMoney(trendChange, currency, { sign: true })} (${formatPercent(trendChangePct, { sign: true })})`}
-                </strong>
+                <div className="hero-trend-actions">
+                  <strong
+                    className={
+                      trendChangePct === undefined
+                        ? 'flat'
+                        : trendChangePct >= 0
+                          ? 'positive'
+                          : 'negative'
+                    }
+                  >
+                    {trendChange === undefined
+                      ? '–'
+                      : `${formatMoney(trendChange, currency, { sign: true })} (${formatPercent(
+                          trendChangePct,
+                          { sign: true }
+                        )})`}
+                  </strong>
+                </div>
+              </div>
+              <div className="hero-trend-range">
+                <div className="segmented mini" role="group" aria-label={t('portfolio.trend')}>
+                  {OVERVIEW_RANGES.map((range) => (
+                    <button
+                      key={range}
+                      type="button"
+                      className={overviewRange === range ? 'active' : ''}
+                      onClick={() => setRange(range)}
+                    >
+                      {t(`range.${range}`)}
+                    </button>
+                  ))}
+                </div>
               </div>
               <div className="hero-trend-chart">
                 <HeroSpark points={trend} />
@@ -220,51 +284,48 @@ export function PortfolioPage(): React.JSX.Element {
             <div className="empty-bar empty-bar-3" />
             <Sparkles size={18} className="empty-spark" />
           </div>
-          <span className="eyebrow">Willkommen bei value</span>
-          <h2>Ihr Edelmetallvermögen beginnt hier.</h2>
-          <p>
-            Erfassen Sie Münzen und Barren, hinterlegen Sie optional Kaufpreis und Datum –
-            value berechnet den aktuellen Metallwert und den Verlauf.
-          </p>
+          <span className="eyebrow">{t('portfolio.emptyEyebrow')}</span>
+          <h2>{t('portfolio.emptyTitle')}</h2>
+          <p>{t('portfolio.emptyText')}</p>
           <div className="empty-actions">
             <button type="button" className="button primary" onClick={openAdd}>
               <Plus size={16} />
-              Erste Position anlegen
+              {t('portfolio.firstPosition')}
             </button>
             <button
               type="button"
               className="button secondary"
               onClick={() => {
                 loadSample()
-                pushToast('Beispielportfolio geladen – jederzeit anpassbar.', 'info')
+                pushToast(t('portfolio.sampleLoaded'), 'info')
               }}
             >
               <Coins size={16} />
-              Beispielportfolio laden
+              {t('portfolio.loadSample')}
             </button>
           </div>
           <div className="empty-steps">
             <div>
               <span>01</span>
-              <strong>Position erfassen</strong>
-              <p>Münze oder Barren auswählen, Anzahl und Feingewicht prüfen.</p>
+              <strong>{t('portfolio.step1.title')}</strong>
+              <p>{t('portfolio.step1.text')}</p>
             </div>
             <div>
               <span>02</span>
-              <strong>Kaufdaten ergänzen</strong>
-              <p>Optional Preis und Datum für Einstand und Performance.</p>
+              <strong>{t('portfolio.step2.title')}</strong>
+              <p>{t('portfolio.step2.text')}</p>
             </div>
             <div>
               <span>03</span>
-              <strong>Entwicklung verfolgen</strong>
-              <p>Aktuelle Kurse und historische Wertentwicklung im Blick.</p>
+              <strong>{t('portfolio.step3.title')}</strong>
+              <p>{t('portfolio.step3.text')}</p>
             </div>
           </div>
         </section>
       )}
 
-      <section className="metal-grid">
-        {METALS.map((metal) => (
+      <section className={`metal-grid visible-${displayedMetals.length}`}>
+        {displayedMetals.map((metal) => (
           <MetalPriceCard
             key={metal}
             metal={metal}
@@ -280,14 +341,15 @@ export function PortfolioPage(): React.JSX.Element {
         <section className="holdings-section">
           <div className="section-heading">
             <div>
-              <span className="eyebrow">Bestand</span>
+              <span className="eyebrow">{t('portfolio.holdingsEyebrow')}</span>
               <h2>
-                Positionen <span className="count-badge">{data.holdings.length}</span>
+                {t('portfolio.positionsTitle')}{' '}
+                <span className="count-badge">{data.holdings.length}</span>
               </h2>
             </div>
             <button type="button" className="button secondary small" onClick={openAdd}>
               <Plus size={15} />
-              Hinzufügen
+              {t('portfolio.positionAdd')}
             </button>
           </div>
           <HoldingsTable
@@ -303,9 +365,9 @@ export function PortfolioPage(): React.JSX.Element {
         <section className="sales-section">
           <div className="section-heading">
             <div>
-              <span className="eyebrow">Historie</span>
+              <span className="eyebrow">{t('portfolio.salesEyebrow')}</span>
               <h2>
-                Verkäufe <span className="count-badge">{sales.length}</span>
+                {t('portfolio.salesTitle')} <span className="count-badge">{sales.length}</span>
               </h2>
             </div>
           </div>
@@ -317,7 +379,12 @@ export function PortfolioPage(): React.JSX.Element {
         <details className="data-warnings">
           <summary>
             <AlertTriangle size={14} />
-            {market.warnings.length} Quellenhinweis{market.warnings.length === 1 ? '' : 'e'}
+            {t(
+              market.warnings.length === 1
+                ? 'portfolio.warningCount'
+                : 'portfolio.warningCountPlural',
+              { count: market.warnings.length }
+            )}
           </summary>
           <ul>
             {market.warnings.map((warning, index) => (
@@ -338,19 +405,22 @@ export function PortfolioPage(): React.JSX.Element {
 
       <ConfirmDialog
         open={Boolean(deleting)}
-        title="Position löschen?"
+        title={t('portfolio.deleteTitle')}
         message={
           deleting
-            ? `„${deleting.name}“ wird aus dem Portfolio entfernt. Die verschlüsselte Datei wird automatisch aktualisiert.`
+            ? t('portfolio.deleteMessage', {
+                name: catalogDisplayName(deleting.catalogId, deleting.name, t)
+              })
             : ''
         }
-        confirmLabel="Löschen"
+        confirmLabel={t('common.delete')}
+        cancelLabel={t('common.cancel')}
         danger
         onCancel={() => setDeleting(undefined)}
         onConfirm={() => {
           if (!deleting) return
           deleteHolding(deleting.id)
-          pushToast('Position gelöscht.', 'success')
+          pushToast(t('portfolio.positionDeleted'), 'success')
           setDeleting(undefined)
         }}
       />

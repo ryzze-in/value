@@ -44,6 +44,19 @@ export type ItemKind = (typeof ITEM_KINDS)[number]
 export const THEMES = ['dark', 'light', 'system'] as const
 export type Theme = (typeof THEMES)[number]
 
+export const LANGUAGES = ['de', 'en', 'es', 'fr'] as const
+export type Language = (typeof LANGUAGES)[number]
+
+export const LANGUAGE_LABELS: Record<Language, string> = {
+  de: 'Deutsch',
+  en: 'English',
+  es: 'Español',
+  fr: 'Français'
+}
+
+export const OVERVIEW_RANGES = ['1M', '3M', '6M', '1Y', '5Y', 'MAX'] as const
+export type OverviewRange = (typeof OVERVIEW_RANGES)[number]
+
 export const SOURCE_ADAPTERS = [
   'yahoo',
   'gold-api',
@@ -115,10 +128,15 @@ export interface SaleRecord {
 export interface Settings {
   currency: Currency
   theme: Theme
+  language: Language
   /** Auto-refresh interval in minutes; 0 disables auto-refresh. */
   refreshMinutes: number
   /** Load retail sale/buyback prices for catalog items from GOLD.DE. */
   retailEnabled: boolean
+  /** Metals whose spot price cards are shown on the overview. */
+  visibleMetals: Metal[]
+  /** Time range used by the overview value chart. */
+  overviewRange: OverviewRange
   sources: SourceConfig[]
 }
 

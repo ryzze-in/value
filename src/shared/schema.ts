@@ -2,7 +2,9 @@ import { z } from 'zod'
 import {
   CURRENCIES,
   ITEM_KINDS,
+  LANGUAGES,
   METALS,
+  OVERVIEW_RANGES,
   SOURCE_ADAPTERS,
   THEMES,
   type AppData,
@@ -74,8 +76,11 @@ export const HoldingSchema = z.object({
 export const SettingsSchema = z.object({
   currency: currencySchema,
   theme: z.enum(THEMES),
+  language: z.enum(LANGUAGES).default('de'),
   refreshMinutes: z.number().int().min(0).max(1440),
   retailEnabled: z.boolean().default(true),
+  visibleMetals: z.array(metalSchema).min(1).default([...METALS]),
+  overviewRange: z.enum(OVERVIEW_RANGES).default('3M'),
   sources: z.array(SourceConfigSchema).max(50)
 })
 

@@ -12,28 +12,19 @@ import {
   historyRangeStart,
   type HistoryRange
 } from '../lib/derive'
-import {
-  formatClock,
-  formatDate,
-  formatMoney,
-  formatPercent
-} from '../lib/format'
+import { formatClock, formatDate, formatMoney, formatPercent } from '../lib/format'
+import { useI18n } from '../lib/useI18n'
 import { PageHeader } from '../components/PageHeader'
 import { HistoryChart } from '../components/HistoryChart'
 
-const RANGES: Array<{ id: HistoryRange; label: string }> = [
-  { id: '1M', label: '1 M' },
-  { id: '6M', label: '6 M' },
-  { id: '1Y', label: '1 J' },
-  { id: '5Y', label: '5 J' },
-  { id: 'MAX', label: 'Max' }
-]
+const RANGES: HistoryRange[] = ['1M', '6M', '1Y', '5Y', 'MAX']
 
 export function HistoryPage(): React.JSX.Element {
   const data = useApp((state) => state.data)
   const market = useApp((state) => state.market)
   const refreshMarket = useApp((state) => state.refreshMarket)
   const setPage = useApp((state) => state.setPage)
+  const { t } = useI18n()
   const [range, setRange] = useState<HistoryRange>('1Y')
 
   const history = useMemo(() => {
@@ -69,14 +60,11 @@ export function HistoryPage(): React.JSX.Element {
   return (
     <div className="page">
       <PageHeader
-        eyebrow="Analyse"
-        title="Wertverlauf"
-        subtitle={
-          <>
-            Entwicklung auf Basis historischer Kurse
-            {market.fetchedAt ? ` · aktualisiert ${formatClock(market.fetchedAt)} Uhr` : ''}
-          </>
-        }
+        eyebrow={t('history.eyebrow')}
+        title={t('history.title')}
+        subtitle={`${t('history.subtitle')}${
+          market.fetchedAt ? t('history.updated', { time: formatClock(market.fetchedAt) }) : ''
+        }`}
         actions={
           <button
             type="button"
@@ -85,7 +73,7 @@ export function HistoryPage(): React.JSX.Element {
             disabled={market.loading}
           >
             <RefreshCw size={16} className={market.loading ? 'spin' : ''} />
-            Aktualisieren
+            {t('common.refresh')}
           </button>
         }
       />
@@ -95,25 +83,24 @@ export function HistoryPage(): React.JSX.Element {
           <span className="chart-empty-icon">
             <TrendingUp size={28} />
           </span>
-          <h2>Noch kein Wertverlauf</h2>
-          <p>
-            Sobald Sie Positionen erfassen, zeigt value hier die Entwicklung Ihres
-            Edelmetallvermögens. Mit Kaufdatum und Kaufpreis zusätzlich den Einstand.
-          </p>
+          <h2>{t('history.emptyTitle')}</h2>
+          <p>{t('history.emptyText')}</p>
           <button type="button" className="button primary" onClick={() => setPage('portfolio')}>
-            Zum Portfolio
+            {t('history.toPortfolio')}
           </button>
         </section>
       ) : (
         <>
           <section className="metric-grid">
             <div className="metric-card">
-              <span>Aktueller Wert</span>
+              <span>{t('history.currentValue')}</span>
               <strong>{formatMoney(last?.value, currency)}</strong>
-              <small>{last ? `Stand ${formatDate(last.date)}` : 'Keine Kursdaten'}</small>
+              <small>
+                {last ? t('price.asOf', { date: formatDate(last.date) }) : t('price.noData')}
+              </small>
             </div>
             <div className="metric-card">
-              <span>Veränderung Zeitraum</span>
+              <span>{t('history.periodChange')}</span>
               <strong className={change === undefined ? '' : positive ? 'positive' : 'negative'}>
                 {change === undefined
                   ? '–'
@@ -121,21 +108,25 @@ export function HistoryPage(): React.JSX.Element {
               </strong>
               <small className={changePct === undefined ? '' : positive ? 'positive' : 'negative'}>
                 {changePct === undefined ? '–' : formatPercent(changePct, { sign: true })}
-                {first ? ` seit ${formatDate(first.date)}` : ''}
+                {first ? ` ${t('history.since', { date: formatDate(first.date) })}` : ''}
               </small>
             </div>
             <div className="metric-card">
-              <span>Hoch / Tief</span>
+              <span>{t('history.highLow')}</span>
               <strong>{formatMoney(high, currency)}</strong>
-              <small>Tief {formatMoney(low, currency)}</small>
+              <small>{t('history.low', { value: formatMoney(low, currency) })}</small>
             </div>
             <div className="metric-card">
-              <span>Einstand</span>
-              <strong>{lastInvested === undefined ? '–' : formatMoney(lastInvested, currency)}</strong>
+              <span>{t('history.invested')}</span>
+              <strong>
+                {lastInvested === undefined ? '–' : formatMoney(lastInvested, currency)}
+              </strong>
               <small>
                 {lastInvested === undefined || last?.value === undefined
-                  ? 'Keine vollständigen Kaufdaten'
-                  : `Buchgewinn ${formatMoney(last.value - lastInvested, currency, { sign: true })}`}
+                  ? t('history.noCompletePurchaseData')
+                  : t('history.bookGain', {
+                      value: formatMoney(last.value - lastInvested, currency, { sign: true })
+                    })}
               </small>
             </div>
           </section>
@@ -143,15 +134,15 @@ export function HistoryPage(): React.JSX.Element {
           <section className="chart-card">
             <div className="chart-card-head">
               <div>
-                <span className="eyebrow">Portfoliowert</span>
-                <h2>Entwicklung</h2>
+                <span className="eyebrow">{t('history.portfolioValue')}</span>
+                <h2>{t('history.development')}</h2>
                 <div className="chart-legend">
                   <span>
-                    <i className="legend-line gold" /> Portfoliowert
+                    <i className="legend-line gold" /> {t('history.portfolioValue')}
                   </span>
                   {lastInvested !== undefined && (
                     <span>
-                      <i className="legend-line dashed" /> Einstand (bekannt)
+                      <i className="legend-line dashed" /> {t('history.investedLegend')}
                     </span>
                   )}
                   {first && last && (
@@ -162,15 +153,15 @@ export function HistoryPage(): React.JSX.Element {
                   )}
                 </div>
               </div>
-              <div className="segmented" role="group" aria-label="Zeitraum">
+              <div className="segmented" role="group" aria-label={t('history.range')}>
                 {RANGES.map((entry) => (
                   <button
-                    key={entry.id}
+                    key={entry}
                     type="button"
-                    className={range === entry.id ? 'active' : ''}
-                    onClick={() => setRange(entry.id)}
+                    className={range === entry ? 'active' : ''}
+                    onClick={() => setRange(entry)}
                   >
-                    {entry.label}
+                    {t(`range.${entry}`)}
                   </button>
                 ))}
               </div>
@@ -181,27 +172,29 @@ export function HistoryPage(): React.JSX.Element {
             ) : (
               <div className="chart-insufficient">
                 <CalendarRange size={24} />
-                <strong>Noch nicht genug Daten im Zeitraum</strong>
+                <strong>{t('history.insufficientTitle')}</strong>
                 <p>
                   {range === 'MAX'
-                    ? 'Sobald historische Kurse geladen sind, erscheint hier der Verlauf.'
-                    : 'Wählen Sie einen größeren Zeitraum oder ergänzen Sie Kaufdaten.'}
+                    ? t('history.insufficientMax')
+                    : t('history.insufficientRange')}
                 </p>
               </div>
             )}
 
             <div className="chart-foot">
               <span>
-                Zeitraum {first ? formatDate(first.date) : '–'} bis {last ? formatDate(last.date) : '–'}
+                {t('history.period', {
+                  from: first ? formatDate(first.date) : '–',
+                  to: last ? formatDate(last.date) : '–'
+                })}
               </span>
-              <span>{sourceNames ? `Kurse: ${sourceNames}` : 'Kurse werden geladen'}</span>
+              <span>
+                {sourceNames
+                  ? t('history.courses', { sources: sourceNames })
+                  : t('history.coursesLoading')}
+              </span>
             </div>
-            {usesRetail && (
-              <div className="chart-retail-note">
-                Händlerpreise: GOLD.DE · Für die Historie wird das aktuelle Aufgeld auf die
-                Metallwerte angewendet.
-              </div>
-            )}
+            {usesRetail && <div className="chart-retail-note">{t('history.retailNote')}</div>}
           </section>
 
           {missingPurchaseDates > 0 && (
@@ -209,8 +202,8 @@ export function HistoryPage(): React.JSX.Element {
               <CalendarRange size={17} />
               <span>
                 {missingPurchaseDates === 1
-                  ? 'Eine Position hat kein Kaufdatum und wird ab dem Erfassungsdatum berücksichtigt.'
-                  : `${missingPurchaseDates} Positionen haben kein Kaufdatum und werden ab dem Erfassungsdatum berücksichtigt.`}
+                  ? t('history.missingPurchaseOne')
+                  : t('history.missingPurchaseOther', { count: missingPurchaseDates })}
               </span>
             </div>
           )}

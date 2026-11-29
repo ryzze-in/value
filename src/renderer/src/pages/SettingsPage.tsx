@@ -26,28 +26,24 @@ import { getAdapter } from '@shared/sources/adapters'
 import { metalListFromOption } from '@shared/sources/utils'
 import {
   CURRENCIES,
-  CURRENCY_LABELS,
+  LANGUAGES,
+  LANGUAGE_LABELS,
+  METALS,
   THEMES,
+  type Metal,
   type SourceConfig,
   type SourceTestResult
 } from '@shared/types'
 import { useApp } from '../store'
-import {
-  errorText,
-  formatDateTime,
-  formatMoney
-} from '../lib/format'
+import { errorText, formatDateTime, formatMoney } from '../lib/format'
+import { useI18n, type TranslateFn } from '../lib/useI18n'
 import { PageHeader } from '../components/PageHeader'
 import { SourceModal } from '../components/SourceModal'
 import { PasswordModal } from '../components/PasswordModal'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { MetalBadge } from '../components/MetalBadge'
 
 const REFRESH_OPTIONS = [0, 5, 15, 30, 60]
-const THEME_LABELS: Record<(typeof THEMES)[number], string> = {
-  dark: 'Dunkel',
-  light: 'Hell',
-  system: 'System'
-}
 const BUILT_IN_IDS = new Set([
   'yahoo-finance',
   'gold-api',
@@ -55,7 +51,7 @@ const BUILT_IN_IDS = new Set([
   'stooq'
 ])
 
-function sourceSummary(source: SourceConfig): string {
+function sourceSummary(source: SourceConfig, t: TranslateFn): string {
   switch (source.adapter) {
     case 'yahoo':
       return [source.options.symbolGold, source.options.symbolSilver, source.options.symbolPlatinum]
@@ -68,9 +64,13 @@ function sourceSummary(source: SourceConfig): string {
         .filter(Boolean)
         .join(' · ')
     case 'goldprice-org':
-      return 'data-asg.goldprice.org · Gold & Silber'
+      return `data-asg.goldprice.org · ${t('metal.gold')} & ${t('metal.silver')}`
     default:
-      return source.options.currentUrl || source.options.historyUrl || 'Eigene URL'
+      return (
+        source.options.currentUrl ||
+        source.options.historyUrl ||
+        t('source.descriptionFallback')
+      )
   }
 }
 
@@ -88,6 +88,7 @@ export function SettingsPage(): React.JSX.Element {
   const saveNow = useApp((state) => state.saveNow)
   const lock = useApp((state) => state.lock)
   const pushToast = useApp((state) => state.pushToast)
+  const { t } = useI18n()
 
   const [info, setInfo] = useState<{ version: string; platform: string } | null>(null)
   const [sourceModal, setSourceModal] = useState<{ open: boolean; source?: SourceConfig }>({
@@ -110,7 +111,8 @@ export function SettingsPage(): React.JSX.Element {
     () => [...(data?.settings.sources ?? [])].sort((a, b) => a.priority - b.priority),
     [data?.settings.sources]
   )
-  const nextPriority = sources.length > 0 ? Math.max(...sources.map((source) => source.priority)) + 10 : 10
+  const nextPriority =
+    sources.length > 0 ? Math.max(...sources.map((source) => source.priority)) + 10 : 10
 
   if (!data) return <></>
 
@@ -123,10 +125,7 @@ export function SettingsPage(): React.JSX.Element {
         adapter.metals.find((entry) => !allowed || allowed.includes(entry)) ??
         adapter.metals[0] ??
         'gold'
-      const result = await window.api.sources.test({
-        source,
-        metal
-      })
+      const result = await window.api.sources.test({ source, metal })
       setTestResults((current) => ({ ...current, [source.id]: result }))
     } catch (testError) {
       setTestResults((current) => ({
@@ -153,7 +152,7 @@ export function SettingsPage(): React.JSX.Element {
   async function handleSaveNow(): Promise<void> {
     await saveNow()
     if (useApp.getState().saveState === 'error') return
-    pushToast('Portfolio gespeichert.', 'success')
+    pushToast(t('settings.saved'), 'success')
   }
 
   async function openLink(url: string): Promise<void> {
@@ -164,16 +163,34 @@ export function SettingsPage(): React.JSX.Element {
     }
   }
 
+  function toggleMetal(metal: Metal): void {
+    if (!data) return
+    const active = data.settings.visibleMetals.includes(metal)
+    if (active) {
+      if (data.settings.visibleMetals.length === 1) {
+        pushToast(t('settings.metalRequired'), 'info')
+        return
+      }
+      updateSettings({ visibleMetals: data.settings.visibleMetals.filter((entry) => entry !== metal) })
+    } else {
+      updateSettings({
+        visibleMetals: METALS.filter(
+          (entry) => entry === metal || data.settings.visibleMetals.includes(entry)
+        )
+      })
+    }
+  }
+
   return (
     <div className="page">
       <PageHeader
-        eyebrow="Konfiguration"
-        title="Einstellungen"
-        subtitle="Währung, Datenquellen und Sicherheit Ihres Portfolios."
+        eyebrow={t('settings.eyebrow')}
+        title={t('settings.title')}
+        subtitle={t('settings.subtitle')}
         actions={
           <button type="button" className="button secondary" onClick={() => void handleSaveNow()}>
             <Save size={16} className={saveState === 'saving' ? 'spin' : ''} />
-            Jetzt speichern
+            {t('settings.saveNow')}
           </button>
         }
       />
@@ -185,13 +202,13 @@ export function SettingsPage(): React.JSX.Element {
               <RefreshCw size={17} />
             </span>
             <div>
-              <h2>Anzeige & Kurse</h2>
-              <p>Währung, Darstellung und Aktualisierungsintervall.</p>
+              <h2>{t('settings.displayTitle')}</h2>
+              <p>{t('settings.displayText')}</p>
             </div>
           </div>
 
           <div className="field">
-            <label htmlFor="settings-currency">Portfoliowährung</label>
+            <label htmlFor="settings-currency">{t('settings.currency')}</label>
             <select
               id="settings-currency"
               value={data.settings.currency}
@@ -201,17 +218,32 @@ export function SettingsPage(): React.JSX.Element {
             >
               {CURRENCIES.map((currency) => (
                 <option key={currency} value={currency}>
-                  {CURRENCY_LABELS[currency]}
+                  {t(`currency.${currency}`)}
                 </option>
               ))}
             </select>
-            <span className="field-hint">
-              Metallpreise werden mit täglichen ECB-Referenzkursen umgerechnet.
-            </span>
+            <span className="field-hint">{t('settings.currencyHint')}</span>
           </div>
 
           <div className="field">
-            <label>Darstellung</label>
+            <label>{t('settings.language')}</label>
+            <div className="segmented full language-switch">
+              {LANGUAGES.map((language) => (
+                <button
+                  key={language}
+                  type="button"
+                  className={data.settings.language === language ? 'active' : ''}
+                  onClick={() => updateSettings({ language })}
+                >
+                  {LANGUAGE_LABELS[language]}
+                </button>
+              ))}
+            </div>
+            <span className="field-hint">{t('settings.languageHint')}</span>
+          </div>
+
+          <div className="field">
+            <label>{t('settings.theme')}</label>
             <div className="segmented full">
               {THEMES.map((theme) => (
                 <button
@@ -220,14 +252,36 @@ export function SettingsPage(): React.JSX.Element {
                   className={data.settings.theme === theme ? 'active' : ''}
                   onClick={() => updateSettings({ theme })}
                 >
-                  {THEME_LABELS[theme]}
+                  {t(`theme.${theme}`)}
                 </button>
               ))}
             </div>
           </div>
 
           <div className="field">
-            <label htmlFor="settings-refresh">Automatisch aktualisieren</label>
+            <label>{t('settings.visibleMetals')}</label>
+            <div className="metal-visibility">
+              {METALS.map((metal) => {
+                const active = data.settings.visibleMetals.includes(metal)
+                return (
+                  <button
+                    key={metal}
+                    type="button"
+                    className={`metal-visibility-item ${active ? 'active' : ''}`}
+                    onClick={() => toggleMetal(metal)}
+                    aria-pressed={active}
+                  >
+                    <MetalBadge metal={metal} size={26} />
+                    <span>{t(`metal.${metal}`)}</span>
+                  </button>
+                )
+              })}
+            </div>
+            <span className="field-hint">{t('settings.visibleMetalsHint')}</span>
+          </div>
+
+          <div className="field">
+            <label htmlFor="settings-refresh">{t('settings.refresh')}</label>
             <select
               id="settings-refresh"
               value={data.settings.refreshMinutes}
@@ -235,13 +289,13 @@ export function SettingsPage(): React.JSX.Element {
             >
               {REFRESH_OPTIONS.map((minutes) => (
                 <option key={minutes} value={minutes}>
-                  {minutes === 0 ? 'Aus' : `Alle ${minutes} Minuten`}
+                  {minutes === 0
+                    ? t('settings.refreshOff')
+                    : t('settings.refreshEvery', { minutes })}
                 </option>
               ))}
             </select>
-            <span className="field-hint">
-              Historie wird zusätzlich beim Start und nach Änderungen geladen.
-            </span>
+            <span className="field-hint">{t('settings.refreshHint')}</span>
           </div>
         </section>
 
@@ -251,30 +305,32 @@ export function SettingsPage(): React.JSX.Element {
               <ShieldCheck size={17} />
             </span>
             <div>
-              <h2>Sicherheit & Datei</h2>
-              <p>Verschlüsselte Einzeldatei, automatisch gespeichert.</p>
+              <h2>{t('settings.securityTitle')}</h2>
+              <p>{t('settings.securityText')}</p>
             </div>
           </div>
 
           <div className="file-info">
-            <span>Portfoliodatei</span>
-            <strong title={sessionPath ?? undefined}>{sessionPath?.split(/[\\/]/).pop() ?? '–'}</strong>
+            <span>{t('settings.file')}</span>
+            <strong title={sessionPath ?? undefined}>
+              {sessionPath?.split(/[\\/]/).pop() ?? '–'}
+            </strong>
             <small title={sessionPath ?? undefined}>{sessionPath ?? '–'}</small>
           </div>
 
           <div className="info-grid">
             <div>
-              <span>Zuletzt gespeichert</span>
+              <span>{t('settings.lastSaved')}</span>
               <strong>{lastSavedAt ? formatDateTime(lastSavedAt) : '–'}</strong>
             </div>
             <div>
-              <span>Status</span>
+              <span>{t('common.status')}</span>
               <strong>
                 {saveState === 'saving'
-                  ? 'Speichert …'
+                  ? t('common.saving')
                   : saveState === 'error'
-                    ? 'Fehler'
-                    : 'Gespeichert'}
+                    ? t('common.error')
+                    : t('common.saved')}
               </strong>
             </div>
           </div>
@@ -282,7 +338,7 @@ export function SettingsPage(): React.JSX.Element {
           <div className="button-row">
             <button type="button" className="button secondary small" onClick={() => setPasswordOpen(true)}>
               <KeyRound size={15} />
-              Passwort ändern
+              {t('settings.changePassword')}
             </button>
             <button
               type="button"
@@ -292,17 +348,13 @@ export function SettingsPage(): React.JSX.Element {
               }}
             >
               <Lock size={15} />
-              Sperren
+              {t('settings.lock')}
             </button>
           </div>
 
           <div className="inline-note">
             <FolderSync size={15} />
-            <span>
-              Die Datei eignet sich zum Synchronisieren über OneDrive, Dropbox oder pCloud.
-              Bitte nicht gleichzeitig auf mehreren Geräten bearbeiten. Bei jeder Speicherung
-              bleibt eine <code>.bak</code>-Sicherung der vorherigen Version zurück.
-            </span>
+            <span>{t('settings.syncNote')}</span>
           </div>
         </section>
       </div>
@@ -313,10 +365,8 @@ export function SettingsPage(): React.JSX.Element {
             <Database size={17} />
           </span>
           <div className="grow">
-            <h2>Datenquellen</h2>
-            <p>
-              Die Reihenfolge bestimmt den Fallback: oben stehen Quellen mit höherer Priorität.
-            </p>
+            <h2>{t('settings.sourcesTitle')}</h2>
+            <p>{t('settings.sourcesText')}</p>
           </div>
           <button
             type="button"
@@ -324,7 +374,7 @@ export function SettingsPage(): React.JSX.Element {
             onClick={() => setSourceModal({ open: true })}
           >
             <Plus size={15} />
-            Quelle hinzufügen
+            {t('settings.addSource')}
           </button>
         </div>
 
@@ -333,13 +383,10 @@ export function SettingsPage(): React.JSX.Element {
             <Euro size={15} />
           </span>
           <div className="grow">
-            <strong>Händlerpreise von GOLD.DE</strong>
-            <span>
-              Verkaufs- und Ankaufspreise für Katalog-Münzen und -Barren laden. Die Bewertung
-              lässt sich pro Position umstellen.
-            </span>
+            <strong>{t('settings.retailTitle')}</strong>
+            <span>{t('settings.retailText')}</span>
           </div>
-          <label className="switch" title="Händlerpreise laden">
+          <label className="switch" title={t('settings.retailToggle')}>
             <input
               type="checkbox"
               checked={data.settings.retailEnabled}
@@ -354,6 +401,9 @@ export function SettingsPage(): React.JSX.Element {
         <div className="source-list">
           {sources.map((source, index) => {
             const adapter = getAdapter(source.adapter)
+            const adapterKey = `adapter.${adapter.id}.name`
+            const translatedAdapter = t(adapterKey)
+            const adapterName = translatedAdapter === adapterKey ? adapter.name : translatedAdapter
             const result = testResults[source.id]
             return (
               <div className={`source-row ${source.enabled ? '' : 'disabled'}`} key={source.id}>
@@ -363,8 +413,8 @@ export function SettingsPage(): React.JSX.Element {
                     className="icon-button subtle"
                     disabled={index === 0}
                     onClick={() => moveSource(index, -1)}
-                    title="Nach oben"
-                    aria-label="Priorität erhöhen"
+                    title={t('settings.sourceOrderUp')}
+                    aria-label={t('settings.sourceOrderUp')}
                   >
                     <ArrowUp size={14} />
                   </button>
@@ -374,8 +424,8 @@ export function SettingsPage(): React.JSX.Element {
                     className="icon-button subtle"
                     disabled={index === sources.length - 1}
                     onClick={() => moveSource(index, 1)}
-                    title="Nach unten"
-                    aria-label="Priorität verringern"
+                    title={t('settings.sourceOrderDown')}
+                    aria-label={t('settings.sourceOrderDown')}
                   >
                     <ArrowDown size={14} />
                   </button>
@@ -384,22 +434,30 @@ export function SettingsPage(): React.JSX.Element {
                 <div className="source-main">
                   <div className="source-title">
                     <strong>{source.name}</strong>
-                    {adapter.name !== source.name && (
-                      <span className="source-adapter">{adapter.name}</span>
+                    {adapterName !== source.name && (
+                      <span className="source-adapter">{adapterName}</span>
                     )}
-                    {BUILT_IN_IDS.has(source.id) ? null : <span className="source-custom">Eigene</span>}
+                    {BUILT_IN_IDS.has(source.id) ? null : (
+                      <span className="source-custom">{t('settings.sourceCustom')}</span>
+                    )}
                   </div>
-                  <span className="source-summary">{sourceSummary(source)}</span>
+                  <span className="source-summary">{sourceSummary(source, t)}</span>
                   <div className="source-badges">
-                    {adapter.supportsCurrent && <span>Spot</span>}
-                    {adapter.supportsHistory && <span>Historie</span>}
-                    <span>{adapter.metals.map((metal) => (metal === 'gold' ? 'Au' : metal === 'silver' ? 'Ag' : 'Pt')).join(' · ')}</span>
+                    {adapter.supportsCurrent && <span>{t('settings.spotBadge')}</span>}
+                    {adapter.supportsHistory && <span>{t('settings.historyBadge')}</span>}
+                    <span>
+                      {adapter.metals
+                        .map((metal) =>
+                          metal === 'gold' ? 'Au' : metal === 'silver' ? 'Ag' : 'Pt'
+                        )
+                        .join(' · ')}
+                    </span>
                   </div>
                   {result && (
                     <div className={`source-test-result inline ${result.ok ? 'ok' : 'fail'}`}>
                       {result.ok ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
                       <span>
-                        {result.message}
+                        {result.ok ? t('source.testOk') : result.message}
                         {result.priceUsdOz !== undefined
                           ? ` · ${formatMoney(result.priceUsdOz, 'USD')} / oz`
                           : ''}
@@ -408,7 +466,10 @@ export function SettingsPage(): React.JSX.Element {
                   )}
                 </div>
 
-                <label className="switch source-switch" title={source.enabled ? 'Deaktivieren' : 'Aktivieren'}>
+                <label
+                  className="switch source-switch"
+                  title={source.enabled ? t('common.inactive') : t('common.active')}
+                >
                   <input
                     type="checkbox"
                     checked={source.enabled}
@@ -423,7 +484,7 @@ export function SettingsPage(): React.JSX.Element {
                   <button
                     type="button"
                     className="icon-button subtle"
-                    title="Quelle testen"
+                    title={t('settings.testSource')}
                     onClick={() => void handleTest(source)}
                     disabled={testingId === source.id}
                   >
@@ -436,7 +497,7 @@ export function SettingsPage(): React.JSX.Element {
                   <button
                     type="button"
                     className="icon-button subtle"
-                    title="Bearbeiten"
+                    title={t('settings.editSource')}
                     onClick={() => setSourceModal({ open: true, source })}
                   >
                     <Pencil size={15} />
@@ -444,7 +505,7 @@ export function SettingsPage(): React.JSX.Element {
                   <button
                     type="button"
                     className="icon-button subtle danger-hover"
-                    title="Löschen"
+                    title={t('settings.deleteSource')}
                     onClick={() => setDeleteSource(source)}
                   >
                     <Trash2 size={15} />
@@ -456,7 +517,7 @@ export function SettingsPage(): React.JSX.Element {
           {sources.length === 0 && (
             <div className="source-empty">
               <AlertTriangle size={17} />
-              <span>Keine Datenquelle aktiv. Fügen Sie mindestens eine Quelle hinzu.</span>
+              <span>{t('settings.sourceEmpty')}</span>
             </div>
           )}
         </div>
@@ -464,11 +525,11 @@ export function SettingsPage(): React.JSX.Element {
         <div className="sources-footer">
           <span>
             <Info size={14} />
-            Quellen werden nur beim Laden von Kursen kontaktiert; das Portfolio bleibt lokal.
+            {t('settings.sourcesFooter')}
           </span>
           <button type="button" className="link-button" onClick={() => setResetOpen(true)}>
             <RotateCcw size={13} />
-            Standardquellen wiederherstellen
+            {t('settings.resetSources')}
           </button>
         </div>
       </section>
@@ -479,66 +540,60 @@ export function SettingsPage(): React.JSX.Element {
             <Info size={17} />
           </span>
           <div>
-            <h2>Über value</h2>
+            <h2>{t('settings.aboutTitle')}</h2>
             <p>
-              Version {info?.version ?? '0.3.0'} · {info?.platform ?? '–'} · lokale
-              Desktop-Anwendung
+              {t('settings.aboutText', {
+                version: info?.version ?? '0.4.0',
+                platform: info?.platform ?? '–'
+              })}
             </p>
           </div>
         </div>
 
         <div className="about-grid">
           <div>
-            <h3>Funktionsweise</h3>
-            <p>
-              value berechnet den aktuellen Metallwert aus Feingewicht, Anzahl und Spotpreis.
-              Optional hinterlegte Kaufdaten liefern Einstand, Gewinn und einen Wertverlauf.
-              Aufschläge für Münzen und Barren können pro Position ergänzt werden.
-            </p>
-            <p>
-              Die Portfoliodatei ist eine einzelne, verschlüsselte Datei (AES-256-GCM,
-              Schlüsselableitung mit scrypt). Das Passwort wird weder gespeichert noch
-              übertragen. Es gibt keine Wiederherstellung – bitte sicher aufbewahren.
-            </p>
+            <h3>{t('settings.howItWorks')}</h3>
+            <p>{t('settings.howItWorksText1')}</p>
+            <p>{t('settings.howItWorksText2')}</p>
           </div>
           <div>
-            <h3>Datenquellen</h3>
+            <h3>{t('settings.dataSources')}</h3>
             <ul className="link-list">
               <li>
                 <button type="button" onClick={() => void openLink('https://finance.yahoo.com/commodities')}>
                   Yahoo Finance <ExternalLink size={13} />
                 </button>
-                <span>Historie und Kurse (GC=F, SI=F, PL=F), inoffiziell.</span>
+                <span>{t('settings.yahooDesc')}</span>
               </li>
               <li>
                 <button type="button" onClick={() => void openLink('https://gold-api.com')}>
                   Gold-API.com <ExternalLink size={13} />
                 </button>
-                <span>Aktuelle Spotpreise, kein API-Schlüssel.</span>
+                <span>{t('settings.goldApiDesc')}</span>
               </li>
               <li>
                 <button type="button" onClick={() => void openLink('https://goldprice.org')}>
                   Goldprice.org <ExternalLink size={13} />
                 </button>
-                <span>Spot-Fallback für Gold und Silber.</span>
+                <span>{t('settings.goldpriceDesc')}</span>
               </li>
               <li>
                 <button type="button" onClick={() => void openLink('https://www.gold.de')}>
                   GOLD.DE <ExternalLink size={13} />
                 </button>
-                <span>Händler-Verkaufs- und Ankaufspreise pro Münz-/Barrentyp (EUR).</span>
+                <span>{t('settings.goldDeDesc')}</span>
               </li>
               <li>
                 <button type="button" onClick={() => void openLink('https://stooq.com')}>
                   Stooq <ExternalLink size={13} />
                 </button>
-                <span>CSV-Historie, optional wegen Bot-Schutz.</span>
+                <span>{t('settings.stooqDesc')}</span>
               </li>
               <li>
                 <button type="button" onClick={() => void openLink('https://frankfurter.dev')}>
                   Frankfurter / ECB <ExternalLink size={13} />
                 </button>
-                <span>Tägliche Referenzkurse für die Währungsumrechnung.</span>
+                <span>{t('settings.frankfurterDesc')}</span>
               </li>
             </ul>
           </div>
@@ -546,11 +601,7 @@ export function SettingsPage(): React.JSX.Element {
 
         <div className="disclaimer">
           <AlertTriangle size={15} />
-          <span>
-            Kurse sind indikativ und können vom tatsächlichen Händlerpreis abweichen.
-            Futures-Kurse können einen Basisaufschlag gegenüber Spotpreisen haben. value ist
-            keine Anlageberatung. LBMA-Benchmarks sind lizenzpflichtig und nicht enthalten.
-          </span>
+          <span>{t('settings.disclaimer')}</span>
         </div>
       </section>
 
@@ -562,10 +613,10 @@ export function SettingsPage(): React.JSX.Element {
         onSave={(saved) => {
           if (sourceModal.source) {
             updateSource(sourceModal.source.id, saved)
-            pushToast('Quelle aktualisiert.', 'success')
+            pushToast(t('settings.sourceUpdated'), 'success')
           } else {
             addSource(saved)
-            pushToast('Quelle hinzugefügt.', 'success')
+            pushToast(t('settings.sourceAdded'), 'success')
           }
           setSourceModal({ open: false })
         }}
@@ -575,26 +626,28 @@ export function SettingsPage(): React.JSX.Element {
 
       <ConfirmDialog
         open={resetOpen}
-        title="Standardquellen wiederherstellen?"
-        message="Ihre eigene Quellenliste wird ersetzt. Eigene Quellen und Anpassungen gehen verloren."
-        confirmLabel="Wiederherstellen"
+        title={t('settings.resetTitle')}
+        message={t('settings.resetMessage')}
+        confirmLabel={t('settings.resetConfirm')}
+        cancelLabel={t('common.cancel')}
         onCancel={() => setResetOpen(false)}
         onConfirm={() => {
           resetSources()
           setResetOpen(false)
-          pushToast('Standardquellen wiederhergestellt.', 'success')
+          pushToast(t('settings.sourcesReset'), 'success')
         }}
       />
 
       <ConfirmDialog
         open={Boolean(deleteSource)}
-        title="Quelle entfernen?"
+        title={t('settings.deleteSourceTitle')}
         message={
           deleteSource
-            ? `„${deleteSource.name}“ wird aus der Liste entfernt. Falls sie die letzte Quelle für ein Metall war, werden dessen Kurse nicht mehr aktualisiert.`
+            ? t('settings.deleteSourceMessage', { name: deleteSource.name })
             : ''
         }
-        confirmLabel="Entfernen"
+        confirmLabel={t('settings.deleteSourceConfirm')}
+        cancelLabel={t('common.cancel')}
         danger
         onCancel={() => setDeleteSource(undefined)}
         onConfirm={() => {
@@ -606,7 +659,7 @@ export function SettingsPage(): React.JSX.Element {
             return next
           })
           setDeleteSource(undefined)
-          pushToast('Quelle entfernt.', 'success')
+          pushToast(t('settings.sourceRemoved'), 'success')
         }}
       />
     </div>

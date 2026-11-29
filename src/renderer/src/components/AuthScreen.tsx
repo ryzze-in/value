@@ -19,19 +19,19 @@ import {
 } from 'lucide-react'
 import { errorText } from '../lib/format'
 import { useApp } from '../store'
+import { useI18n } from '../lib/useI18n'
 import { Logo } from './Logo'
 
 type Mode = 'welcome' | 'create' | 'unlock'
 
-function passwordScore(password: string): { score: number; label: string } {
+function passwordScore(password: string): number {
   let score = 0
   if (password.length >= 8) score += 1
   if (password.length >= 12) score += 1
   if (/[a-z]/.test(password) && /[A-Z]/.test(password)) score += 1
   if (/\d/.test(password)) score += 1
   if (/[^A-Za-z0-9]/.test(password)) score += 1
-  const labels = ['Zu kurz', 'Schwach', 'Solide', 'Gut', 'Stark', 'Sehr stark']
-  return { score, label: labels[Math.min(score, 5)] ?? '–' }
+  return score
 }
 
 export function AuthScreen(): React.JSX.Element {
@@ -42,6 +42,7 @@ export function AuthScreen(): React.JSX.Element {
   const createVault = useApp((state) => state.createVault)
   const unlockVault = useApp((state) => state.unlockVault)
   const startupError = useApp((state) => state.startupError)
+  const { t } = useI18n()
 
   const [mode, setMode] = useState<Mode>('welcome')
   const [path, setPath] = useState('')
@@ -74,7 +75,7 @@ export function AuthScreen(): React.JSX.Element {
     return path.replace(/[\\/][^\\/]+$/, '')
   }, [path])
 
-  const strength = passwordScore(password)
+  const score = passwordScore(password)
 
   function resetForm(): void {
     setPassword('')
@@ -104,15 +105,15 @@ export function AuthScreen(): React.JSX.Element {
   async function submit(): Promise<void> {
     setError(null)
     if (!path) {
-      setError('Bitte wählen Sie zuerst einen Speicherort.')
+      setError(t('auth.chooseLocationFirst'))
       return
     }
     if (password.length < 8) {
-      setError('Das Passwort muss mindestens 8 Zeichen lang sein.')
+      setError(t('auth.passwordTooShort'))
       return
     }
     if (mode === 'create' && password !== confirm) {
-      setError('Die Passwörter stimmen nicht überein.')
+      setError(t('auth.passwordMismatch'))
       return
     }
     setBusy(true)
@@ -142,18 +143,16 @@ export function AuthScreen(): React.JSX.Element {
       <section className="auth-brand">
         <div className="auth-brand-top">
           <Logo size={40} wordmark />
-          <span className="auth-version">v0.3</span>
+          <span className="auth-version">v0.4</span>
         </div>
         <div className="auth-copy">
-          <span className="eyebrow">Privates Edelmetall-Portfolio</span>
+          <span className="eyebrow">{t('auth.eyebrow')}</span>
           <h1>
-            Ihr Vermögen.
+            {t('auth.title1')}
             <br />
-            <em>Klar im Blick.</em>
+            <em>{t('auth.title2')}</em>
           </h1>
-          <p>
-            Münzen, Barren und Kurse an einem Ort – verschlüsselt, lokal und ohne Cloud-Zwang.
-          </p>
+          <p>{t('auth.description')}</p>
         </div>
         <ul className="auth-features">
           <li>
@@ -161,8 +160,8 @@ export function AuthScreen(): React.JSX.Element {
               <ShieldCheck size={17} />
             </span>
             <div>
-              <strong>AES-256 verschlüsselt</strong>
-              <span>Eine Datei, ein Passwort – einfach synchronisierbar.</span>
+              <strong>{t('auth.feature1.title')}</strong>
+              <span>{t('auth.feature1.text')}</span>
             </div>
           </li>
           <li>
@@ -170,8 +169,8 @@ export function AuthScreen(): React.JSX.Element {
               <TrendingUp size={17} />
             </span>
             <div>
-              <strong>Wertverlauf & Performance</strong>
-              <span>Kaufpreis und Datum erfassen, Entwicklung verfolgen.</span>
+              <strong>{t('auth.feature2.title')}</strong>
+              <span>{t('auth.feature2.text')}</span>
             </div>
           </li>
           <li>
@@ -179,8 +178,8 @@ export function AuthScreen(): React.JSX.Element {
               <Coins size={17} />
             </span>
             <div>
-              <strong>Gold, Silber, Platin</strong>
-              <span>Typische Münzen und Barren, eigene Positionen inklusive.</span>
+              <strong>{t('auth.feature3.title')}</strong>
+              <span>{t('auth.feature3.text')}</span>
             </div>
           </li>
         </ul>
@@ -191,7 +190,7 @@ export function AuthScreen(): React.JSX.Element {
           <div className="showcase-bar bar-three" />
           <span className="showcase-label">Au · 999,9</span>
         </div>
-        <p className="auth-foot">Keine Cloud. Keine Konten. Nur Ihre Daten.</p>
+        <p className="auth-foot">{t('auth.foot')}</p>
       </section>
 
       <section className="auth-panel">
@@ -204,7 +203,7 @@ export function AuthScreen(): React.JSX.Element {
                 setMode('welcome')
                 resetForm()
               }}
-              aria-label="Zurück"
+              aria-label={t('common.back')}
             >
               <ArrowLeft size={18} />
             </button>
@@ -214,10 +213,8 @@ export function AuthScreen(): React.JSX.Element {
 
           {mode === 'welcome' && (
             <>
-              <h2>Willkommen</h2>
-              <p className="muted">
-                Öffnen Sie ein bestehendes Portfolio oder legen Sie ein neues an.
-              </p>
+              <h2>{t('auth.welcomeTitle')}</h2>
+              <p className="muted">{t('auth.welcomeText')}</p>
               {(error || startupError) && (
                 <div className="inline-alert">
                   <AlertCircle size={16} />
@@ -227,18 +224,18 @@ export function AuthScreen(): React.JSX.Element {
               <div className="auth-actions">
                 <button type="button" className="button primary" onClick={() => void chooseCreate()}>
                   <Plus size={17} />
-                  Neues Portfolio
+                  {t('auth.newPortfolio')}
                 </button>
                 <button type="button" className="button secondary" onClick={() => void chooseOpen()}>
                   <FolderOpen size={17} />
-                  Datei öffnen
+                  {t('auth.openFile')}
                 </button>
               </div>
 
               {(recent.length > 0 || recentLoading) && (
                 <div className="recent-block">
                   <div className="recent-heading">
-                    <span>Zuletzt geöffnet</span>
+                    <span>{t('auth.recentlyOpened')}</span>
                     {recentLoading && <Loader2 size={14} className="spin" />}
                   </div>
                   <ul className="recent-list">
@@ -261,7 +258,8 @@ export function AuthScreen(): React.JSX.Element {
                         <button
                           type="button"
                           className="icon-button subtle"
-                          title="Aus Liste entfernen"
+                          title={t('auth.removeFromList')}
+                          aria-label={t('auth.removeFromList')}
                           onClick={(event) => {
                             event.stopPropagation()
                             void deleteRecent(entry.path)
@@ -274,22 +272,16 @@ export function AuthScreen(): React.JSX.Element {
                   </ul>
                 </div>
               )}
-              <p className="auth-hint">
-                Die Portfolio-Datei liegt in einem Ordner Ihrer Wahl – z. B. in OneDrive,
-                Dropbox oder pCloud.
-              </p>
+              <p className="auth-hint">{t('auth.hint')}</p>
             </>
           )}
 
           {mode === 'create' && (
             <>
-              <h2>Neues Portfolio</h2>
-              <p className="muted">
-                Vergeben Sie ein Passwort. Es schützt die Datei und kann nicht wiederhergestellt
-                werden.
-              </p>
+              <h2>{t('auth.newTitle')}</h2>
+              <p className="muted">{t('auth.newText')}</p>
               <div className="field">
-                <label>Speicherort</label>
+                <label>{t('auth.storageLocation')}</label>
                 <div className="path-box" title={path}>
                   <FileText size={15} />
                   <div>
@@ -300,14 +292,14 @@ export function AuthScreen(): React.JSX.Element {
                     type="button"
                     className="icon-button subtle"
                     onClick={() => void chooseCreate()}
-                    title="Speicherort ändern"
+                    title={t('auth.changeLocation')}
                   >
                     <FolderOpen size={15} />
                   </button>
                 </div>
               </div>
               <div className="field">
-                <label htmlFor="create-password">Passwort</label>
+                <label htmlFor="create-password">{t('auth.password')}</label>
                 <div className="input-with-action">
                   <input
                     id="create-password"
@@ -317,28 +309,28 @@ export function AuthScreen(): React.JSX.Element {
                     autoFocus
                     autoComplete="new-password"
                     onChange={(event) => setPassword(event.target.value)}
-                    placeholder="Mindestens 8 Zeichen"
+                    placeholder={t('auth.passwordPlaceholder')}
                   />
                   <button
                     type="button"
                     className="input-action"
                     onClick={() => setShowPassword((value) => !value)}
-                    aria-label={showPassword ? 'Passwort verbergen' : 'Passwort anzeigen'}
+                    aria-label={showPassword ? t('common.hide') : t('common.show')}
                   >
                     {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 </div>
                 {password.length > 0 && (
-                  <div className={`password-meter score-${strength.score}`}>
+                  <div className={`password-meter score-${score}`}>
                     <span className="meter-track">
-                      <span style={{ width: `${Math.max(8, strength.score * 20)}%` }} />
+                      <span style={{ width: `${Math.max(8, score * 20)}%` }} />
                     </span>
-                    <span>{strength.label}</span>
+                    <span>{t(`auth.strength.${score}`)}</span>
                   </div>
                 )}
               </div>
               <div className="field">
-                <label htmlFor="create-confirm">Passwort wiederholen</label>
+                <label htmlFor="create-confirm">{t('auth.passwordRepeat')}</label>
                 <input
                   id="create-confirm"
                   type={showPassword ? 'text' : 'password'}
@@ -348,15 +340,12 @@ export function AuthScreen(): React.JSX.Element {
                   onKeyDown={(event) => {
                     if (event.key === 'Enter') void submit()
                   }}
-                  placeholder="Passwort erneut eingeben"
+                  placeholder={t('auth.passwordRepeatPlaceholder')}
                 />
               </div>
               <div className="inline-note">
                 <ShieldCheck size={15} />
-                <span>
-                  AES-256-GCM mit scrypt-Schlüsselableitung. Das Passwort wird nirgends
-                  gespeichert.
-                </span>
+                <span>{t('auth.encryptionNote')}</span>
               </div>
               {error && (
                 <div className="inline-alert">
@@ -371,14 +360,14 @@ export function AuthScreen(): React.JSX.Element {
                 onClick={() => void submit()}
               >
                 {busy ? <Loader2 size={17} className="spin" /> : <Lock size={17} />}
-                {busy ? 'Wird angelegt…' : 'Portfolio verschlüsselt anlegen'}
+                {busy ? t('auth.creating') : t('auth.createButton')}
               </button>
             </>
           )}
 
           {mode === 'unlock' && (
             <>
-              <h2>Portfolio entsperren</h2>
+              <h2>{t('auth.unlockTitle')}</h2>
               <div className="path-box compact" title={path}>
                 <FileText size={15} />
                 <div>
@@ -387,7 +376,7 @@ export function AuthScreen(): React.JSX.Element {
                 </div>
               </div>
               <div className="field">
-                <label htmlFor="unlock-password">Passwort</label>
+                <label htmlFor="unlock-password">{t('auth.password')}</label>
                 <div className="input-with-action">
                   <input
                     id="unlock-password"
@@ -399,13 +388,13 @@ export function AuthScreen(): React.JSX.Element {
                     onKeyDown={(event) => {
                       if (event.key === 'Enter') void submit()
                     }}
-                    placeholder="Passwort eingeben"
+                    placeholder={t('auth.enterPassword')}
                   />
                   <button
                     type="button"
                     className="input-action"
                     onClick={() => setShowPassword((value) => !value)}
-                    aria-label={showPassword ? 'Passwort verbergen' : 'Passwort anzeigen'}
+                    aria-label={showPassword ? t('common.hide') : t('common.show')}
                   >
                     {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
@@ -424,7 +413,7 @@ export function AuthScreen(): React.JSX.Element {
                 onClick={() => void submit()}
               >
                 {busy ? <Loader2 size={17} className="spin" /> : <Lock size={17} />}
-                {busy ? 'Wird entschlüsselt…' : 'Entsperren'}
+                {busy ? t('auth.unlocking') : t('auth.unlockButton')}
               </button>
               <div className="auth-secondary-actions">
                 <button
@@ -432,7 +421,7 @@ export function AuthScreen(): React.JSX.Element {
                   className="link-button"
                   onClick={() => void chooseOpen()}
                 >
-                  Andere Datei öffnen
+                  {t('auth.otherFile')}
                 </button>
                 <button
                   type="button"
@@ -442,7 +431,7 @@ export function AuthScreen(): React.JSX.Element {
                     resetForm()
                   }}
                 >
-                  Zurück zur Übersicht
+                  {t('auth.backToOverview')}
                 </button>
               </div>
             </>
@@ -450,10 +439,10 @@ export function AuthScreen(): React.JSX.Element {
 
           <div className="auth-card-footer">
             <span>
-              <CheckCircle2 size={13} /> Lokal gespeichert
+              <CheckCircle2 size={13} /> {t('auth.localSaved')}
             </span>
             <span>
-              <ArrowRight size={13} /> Synchronisation via Dateiordner
+              <ArrowRight size={13} /> {t('auth.syncViaFolder')}
             </span>
           </div>
         </div>

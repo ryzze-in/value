@@ -1,14 +1,16 @@
 import { Area, AreaChart, ResponsiveContainer } from 'recharts'
+import { useI18n } from '../lib/useI18n'
 
 export function HeroSpark({
   points
 }: {
   points: Array<{ date: string; value: number }>
 }): React.JSX.Element {
+  const { t } = useI18n()
   if (points.length < 2) {
     return (
       <div className="hero-spark-empty">
-        <span>Der Wertverlauf erscheint ab dem zweiten Kurstag.</span>
+        <span>{t('portfolio.trendEmpty')}</span>
       </div>
     )
   }

@@ -3,7 +3,30 @@ import { CheckCircle2, Database, FlaskConical, Loader2, Save, X, XCircle } from 
 import { ADAPTERS, adapterDefaultOptions, getAdapter } from '@shared/sources/adapters'
 import { metalListFromOption } from '@shared/sources/utils'
 import type { SourceConfig, SourceTestResult } from '@shared/types'
-import { formatDate, errorText } from '../lib/format'
+import { errorText, formatDate, formatNumber } from '../lib/format'
+import { useI18n, type TranslateFn } from '../lib/useI18n'
+
+function tr(t: TranslateFn, key: string, fallback: string | undefined): string {
+  const value = t(key)
+  return value === key ? (fallback ?? '') : value
+}
+
+function optionSuffix(fieldKey: string, value: string): string | undefined {
+  const maps: Record<string, Record<string, string>> = {
+    dateFormat: {
+      auto: 'auto',
+      iso: 'iso',
+      unix: 'unix',
+      'unix-ms': 'unixMs',
+      'dd.mm.yyyy': 'dmy',
+      'mm/dd/yyyy': 'mdy'
+    },
+    unit: { oz: 'oz', g: 'g', kg: 'kg' },
+    delimiter: { ',': 'comma', ';': 'semicolon', tab: 'tab', '|': 'pipe' },
+    hasHeader: { true: 'yes', false: 'no' }
+  }
+  return maps[fieldKey]?.[value]
+}
 
 export function SourceModal({
   open,
@@ -18,6 +41,9 @@ export function SourceModal({
   onClose: () => void
   onSave: (source: SourceConfig) => void
 }): React.JSX.Element | null {
+  const { t } = useI18n()
+  const adapterName = (id: SourceConfig['adapter']): string =>
+    tr(t, `adapter.${id}.name`, ADAPTERS.find((entry) => entry.id === id)?.name)
   const [adapterId, setAdapterId] = useState<SourceConfig['adapter']>(
     source?.adapter ?? 'generic-json'
   )
@@ -60,8 +86,8 @@ export function SourceModal({
     setAdapterId(nextId)
     setOptions(adapterDefaultOptions(nextId))
     setName((current) => {
-      const previous = ADAPTERS.find((entry) => entry.name === current)
-      if (!current || previous) return next.name
+      const previous = ADAPTERS.find((entry) => adapterName(entry.id) === current)
+      if (!current || previous) return adapterName(nextId)
       return current
     })
     setTestResult(null)
@@ -73,7 +99,7 @@ export function SourceModal({
       id:
         source?.id ??
         `${adapterId}-${(crypto.randomUUID?.() ?? String(Date.now())).slice(0, 8)}`,
-      name: name.trim() || adapter.name,
+      name: name.trim() || adapterName(adapterId),
       adapter: adapterId,
       enabled,
       priority: source?.priority ?? nextPriority,
@@ -107,7 +133,7 @@ export function SourceModal({
   function submit(): void {
     setError(null)
     if (!name.trim()) {
-      setError('Bitte einen Namen für die Quelle angeben.')
+      setError(t('source.errorName'))
       return
     }
     if (
@@ -115,10 +141,18 @@ export function SourceModal({
       !options.currentUrl?.trim() &&
       !options.historyUrl?.trim()
     ) {
-      setError('Bitte mindestens eine URL für aktuelle Kurse oder Historie eintragen.')
+      setError(t('source.errorNoUrl'))
       return
     }
     onSave(buildSource())
+  }
+
+  function fieldLabel(fieldKey: string): string {
+    if (fieldKey.startsWith('symbol')) {
+      const suffix = adapterId === 'stooq' ? 'Stooq' : ''
+      return tr(t, `sourceField.${fieldKey}${suffix}`, fieldKey)
+    }
+    return tr(t, `sourceField.${fieldKey}.label`, fieldKey)
   }
 
   return (
@@ -127,10 +161,15 @@ export function SourceModal({
         className="modal source-modal"
         role="dialog"
         aria-modal="true"
-        aria-label={source ? 'Quelle bearbeiten' : 'Quelle hinzufügen'}
+        aria-label={source ? t('source.editTitle') : t('source.addTitle')}
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <button type="button" className="modal-close" onClick={onClose} aria-label="Schließen">
+        <button
+          type="button"
+          className="modal-close"
+          onClick={onClose}
+          aria-label={t('common.close')}
+        >
           <X size={18} />
         </button>
         <div className="modal-heading">
@@ -138,14 +177,14 @@ export function SourceModal({
             <Database size={20} />
           </span>
           <div>
-            <span className="eyebrow">Datenquellen</span>
-            <h2>{source ? 'Quelle bearbeiten' : 'Quelle hinzufügen'}</h2>
+            <span className="eyebrow">{t('settings.sourcesTitle')}</span>
+            <h2>{source ? t('source.editTitle') : t('source.addTitle')}</h2>
           </div>
         </div>
 
         <div className="form-grid">
           <div className="field span-2">
-            <label htmlFor="source-adapter">Quellentyp</label>
+            <label htmlFor="source-adapter">{t('source.type')}</label>
             <select
               id="source-adapter"
               value={adapterId}
@@ -154,39 +193,48 @@ export function SourceModal({
             >
               {ADAPTERS.map((entry) => (
                 <option key={entry.id} value={entry.id}>
-                  {entry.name}
+                  {adapterName(entry.id)}
                 </option>
               ))}
             </select>
-            <span className="field-hint">{adapter.description}</span>
+            <span className="field-hint">
+              {tr(t, `adapter.${adapterId}.description`, adapter.description)}
+            </span>
           </div>
 
           <div className="field span-2">
-            <label htmlFor="source-name">Anzeigename</label>
+            <label htmlFor="source-name">{t('source.displayName')}</label>
             <input
               id="source-name"
               value={name}
               onChange={(event) => setName(event.target.value)}
-              placeholder={adapter.name}
+              placeholder={adapterName(adapterId)}
             />
           </div>
         </div>
 
         <div className="source-fields">
           {adapter.fields.length === 0 ? (
-            <p className="muted small">Diese Quelle benötigt keine weitere Konfiguration.</p>
+            <p className="muted small">{t('source.noConfig')}</p>
           ) : (
             adapter.fields.map((field) => {
               const value = options[field.key] ?? ''
+              const label = fieldLabel(field.key)
+              const help = tr(t, `sourceField.${field.key}.help`, field.help)
+              const placeholder = tr(
+                t,
+                `sourceField.${field.key}.placeholder`,
+                field.placeholder
+              )
               return (
                 <div className="field" key={field.key}>
-                  <label htmlFor={`source-${field.key}`}>{field.label}</label>
+                  <label htmlFor={`source-${field.key}`}>{label}</label>
                   {field.type === 'textarea' ? (
                     <textarea
                       id={`source-${field.key}`}
                       rows={3}
                       value={value}
-                      placeholder={field.placeholder}
+                      placeholder={placeholder}
                       onChange={(event) =>
                         setOptions((current) => ({ ...current, [field.key]: event.target.value }))
                       }
@@ -199,23 +247,29 @@ export function SourceModal({
                         setOptions((current) => ({ ...current, [field.key]: event.target.value }))
                       }
                     >
-                      {field.options?.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
+                      {field.options?.map((option) => {
+                        const suffix = optionSuffix(field.key, option.value)
+                        const translated = suffix
+                          ? tr(t, `sourceField.${field.key}.${suffix}`, option.label)
+                          : option.label
+                        return (
+                          <option key={option.value} value={option.value}>
+                            {translated}
+                          </option>
+                        )
+                      })}
                     </select>
                   ) : (
                     <input
                       id={`source-${field.key}`}
                       value={value}
-                      placeholder={field.placeholder}
+                      placeholder={placeholder}
                       onChange={(event) =>
                         setOptions((current) => ({ ...current, [field.key]: event.target.value }))
                       }
                     />
                   )}
-                  {field.help && <span className="field-hint">{field.help}</span>}
+                  {help && <span className="field-hint">{help}</span>}
                 </div>
               )
             })
@@ -223,9 +277,14 @@ export function SourceModal({
         </div>
 
         <div className="source-test-row">
-          <button type="button" className="button secondary small" onClick={() => void test()} disabled={testing}>
+          <button
+            type="button"
+            className="button secondary small"
+            onClick={() => void test()}
+            disabled={testing}
+          >
             {testing ? <Loader2 size={15} className="spin" /> : <FlaskConical size={15} />}
-            Testen
+            {t('source.test')}
           </button>
           <label className="switch-label">
             <span className="switch">
@@ -236,7 +295,7 @@ export function SourceModal({
               />
               <span />
             </span>
-            Aktiv
+            {t('common.active')}
           </label>
         </div>
 
@@ -244,14 +303,14 @@ export function SourceModal({
           <div className={`source-test-result ${testResult.ok ? 'ok' : 'fail'}`}>
             {testResult.ok ? <CheckCircle2 size={16} /> : <XCircle size={16} />}
             <div>
-              <strong>{testResult.ok ? 'Verbindung erfolgreich' : 'Test fehlgeschlagen'}</strong>
-              <span>{testResult.message}</span>
+              <strong>{testResult.ok ? t('source.testOk') : t('source.testFail')}</strong>
+              {!testResult.ok && <span>{testResult.message}</span>}
               {testResult.priceUsdOz !== undefined && (
                 <span>
-                  {testResult.priceUsdOz.toLocaleString('de-DE', {
-                    maximumFractionDigits: 2
-                  })}{' '}
-                  USD / oz · {testResult.date ? formatDate(testResult.date) : ''}
+                  {t('source.testPrice', {
+                    price: formatNumber(testResult.priceUsdOz, 2),
+                    date: testResult.date ? formatDate(testResult.date) : ''
+                  })}
                 </span>
               )}
             </div>
@@ -262,11 +321,11 @@ export function SourceModal({
 
         <div className="modal-actions">
           <button type="button" className="button ghost" onClick={onClose}>
-            Abbrechen
+            {t('common.cancel')}
           </button>
           <button type="button" className="button primary" onClick={submit}>
             <Save size={16} />
-            {source ? 'Änderungen speichern' : 'Quelle hinzufügen'}
+            {source ? t('holding.saveChanges') : t('settings.addSource')}
           </button>
         </div>
       </div>

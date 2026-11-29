@@ -1,4 +1,4 @@
-import type { AppData, Currency, Holding, Metal, PriceQuote } from '@shared/types'
+import type { AppData, Currency, Holding, Metal, OverviewRange, PriceQuote } from '@shared/types'
 import { TROY_OUNCE_GRAMS } from '@shared/types'
 import {
   activityStartDate,
@@ -55,6 +55,27 @@ export function historyRangeStart(
   switch (range) {
     case '1M':
       return addDaysKey(today, -31)
+    case '6M':
+      return addDaysKey(today, -183)
+    case '1Y':
+      return addDaysKey(today, -365)
+    case '5Y':
+      return addDaysKey(today, -1826)
+    case 'MAX':
+      return activityStartDate(holdings) ?? addDaysKey(today, -3650)
+  }
+}
+
+export function overviewRangeStart(
+  range: OverviewRange,
+  holdings: Holding[],
+  today = todayKey()
+): string {
+  switch (range) {
+    case '1M':
+      return addDaysKey(today, -31)
+    case '3M':
+      return addDaysKey(today, -92)
     case '6M':
       return addDaysKey(today, -183)
     case '1Y':

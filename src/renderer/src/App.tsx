@@ -8,6 +8,7 @@ import { PortfolioPage } from './pages/PortfolioPage'
 import { HistoryPage } from './pages/HistoryPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { applyTheme } from './lib/theme'
+import { getLanguage, setLanguage, translate } from './lib/i18n'
 
 export default function App(): React.JSX.Element {
   const boot = useApp((state) => state.boot)
@@ -17,12 +18,18 @@ export default function App(): React.JSX.Element {
   const start = useApp((state) => state.start)
   const refreshQuotes = useApp((state) => state.refreshQuotes)
   const started = useRef(false)
+  const language = data?.settings.language ?? getLanguage()
 
   useEffect(() => {
     if (started.current) return
     started.current = true
     void start()
   }, [start])
+
+  useEffect(() => {
+    setLanguage(language)
+    document.title = `value – ${translate(language, 'app.tagline')}`
+  }, [language])
 
   const theme = data?.settings.theme ?? 'dark'
   useEffect(() => {
@@ -51,7 +58,7 @@ export default function App(): React.JSX.Element {
         <div className="splash-loader">
           <span />
         </div>
-        <p>Portfolio wird vorbereitet …</p>
+        <p>{translate(language, 'splash.preparing')}</p>
       </div>
     )
   }

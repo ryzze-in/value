@@ -10,6 +10,7 @@ import {
   type PriceSeriesMap
 } from '@shared/valuation'
 import { errorText } from './lib/format'
+import { setLanguage, t } from './lib/i18n'
 import { applyTheme, resolveTheme } from './lib/theme'
 
 export type Page = 'portfolio' | 'history' | 'settings'
@@ -64,7 +65,7 @@ interface AppStore {
   deleteHolding: (id: string) => void
   sellHolding: (groupKey: string, quantity: number, sale: SaleRecord) => void
   loadSample: () => void
-  updateSettings: (patch: Partial<Pick<Settings, 'currency' | 'theme' | 'refreshMinutes' | 'retailEnabled'>>) => void
+  updateSettings: (patch: Partial<Pick<Settings, 'currency' | 'theme' | 'refreshMinutes' | 'retailEnabled' | 'language' | 'visibleMetals' | 'overviewRange'>>) => void
   setSources: (sources: SourceConfig[]) => void
   addSource: (source: SourceConfig) => void
   updateSource: (id: string, patch: Partial<SourceConfig>) => void
@@ -120,6 +121,7 @@ export const useApp = create<AppStore>((set, get) => ({
           saveState: 'saved',
           lastSavedAt: session.data.updatedAt
         })
+        setLanguage(session.data.settings.language)
         applyTheme(session.data.settings.theme)
         void get().refreshMarket()
       } else {
@@ -147,8 +149,9 @@ export const useApp = create<AppStore>((set, get) => ({
       startupError: null
     })
     applyTheme(session.data.settings.theme)
+    setLanguage(session.data.settings.language)
     void get().refreshMarket()
-    get().pushToast('Portfolio angelegt und verschlüsselt gespeichert.', 'success')
+    get().pushToast(t('portfolio.created'), 'success')
   },
 
   async unlockVault(path, password) {
@@ -165,6 +168,7 @@ export const useApp = create<AppStore>((set, get) => ({
       startupError: null
     })
     applyTheme(session.data.settings.theme)
+    setLanguage(session.data.settings.language)
     void get().refreshMarket()
   },
 
@@ -176,7 +180,7 @@ export const useApp = create<AppStore>((set, get) => ({
     if (get().data) {
       await persistNow()
       if (useApp.getState().saveState === 'error') {
-        throw new Error('Das Portfolio konnte nicht gespeichert werden und bleibt deshalb entsperrt.')
+        throw new Error(t('errors.lockSaveFailed'))
       }
     }
     await window.api.vault.lock()
@@ -312,17 +316,17 @@ export const useApp = create<AppStore>((set, get) => ({
           ...(previous ? { previousCloseUsdOz: previous.value } : {}),
           date: last.date,
           sourceId: meta?.id ?? 'history',
-          sourceName: meta?.name ?? 'Historie',
+          sourceName: meta?.name ?? t('common.history'),
           fetchedAt: new Date().toISOString()
         }
       }
 
       let error: string | null = null
       if (data.settings.currency !== 'USD' && !fxResult.series[data.settings.currency]) {
-        error = `Wechselkurse für ${data.settings.currency} konnten nicht geladen werden. Werte werden eventuell unvollständig angezeigt.`
+        error = t('errors.fxFailed', { currency: data.settings.currency })
       }
       if (data.holdings.length > 0 && Object.keys(history).length === 0 && Object.keys(quotes).length === 0) {
-        error = 'Es konnten weder Kurse noch Historie geladen werden. Bitte die Datenquellen prüfen.'
+        error = t('errors.marketFailed')
       }
 
       const seen = new Set<string>()
@@ -431,12 +435,15 @@ export const useApp = create<AppStore>((set, get) => ({
 
   sellHolding(groupKey, quantity, sale) {
     const data = get().data
-    if (!data) throw new Error('Das Portfolio ist nicht geladen.')
+    if (!data) throw new Error(t('errors.notLoaded'))
     const group = findHoldingGroup(data.holdings, groupKey)
-    if (!group) throw new Error('Die ausgewählte Position wurde nicht gefunden.')
+    if (!group) throw new Error(t('errors.positionNotFound'))
     if (quantity > group.quantity + 1e-9) {
       throw new Error(
-        `Es sind nur ${group.quantity} Stück vorhanden – es können nicht ${quantity} verkauft werden.`
+        t('errors.oversell', {
+          available: group.quantity,
+          requested: quantity
+        })
       )
     }
     const nextHoldings = applySaleToHoldings(data.holdings, groupKey, quantity)
@@ -457,6 +464,7 @@ export const useApp = create<AppStore>((set, get) => ({
   updateSettings(patch) {
     commit((data) => ({ ...data, settings: { ...data.settings, ...patch } }))
     if (patch.theme) applyTheme(patch.theme)
+    if (patch.language) setLanguage(patch.language)
     if (patch.currency || patch.retailEnabled !== undefined) void get().refreshMarket()
   },
 
@@ -567,7 +575,10 @@ function persistNow(): Promise<void> {
       }
     } catch (error) {
       useApp.setState({ saveState: 'error' })
-      useApp.getState().pushToast(`Speichern fehlgeschlagen: ${errorText(error)}`, 'error')
+      useApp.getState().pushToast(
+        t('errors.saveFailed', { message: errorText(error) }),
+        'error'
+      )
     }
   })
   saveChain = task.catch(() => undefined)

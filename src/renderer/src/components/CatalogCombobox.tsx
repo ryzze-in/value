@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Search, X } from 'lucide-react'
 import { catalogItem, searchCatalog, type CatalogItem } from '@shared/catalog'
-import { METAL_META, type RetailQuote } from '@shared/types'
+import { type RetailQuote } from '@shared/types'
 import { formatGrams, formatMoney } from '../lib/format'
+import { useI18n } from '../lib/useI18n'
+import { catalogDisplayName } from '../lib/catalogNames'
 import { MetalBadge } from './MetalBadge'
 
 export function CatalogCombobox({
@@ -19,6 +21,7 @@ export function CatalogCombobox({
   onSelect: (item: CatalogItem | undefined) => void
 }): React.JSX.Element {
   const selected = catalogItem(value)
+  const { t } = useI18n()
   const [query, setQuery] = useState(selected?.name ?? '')
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
@@ -114,7 +117,7 @@ export function CatalogCombobox({
           autoComplete="off"
           value={query}
           disabled={disabled}
-          placeholder="Münze oder Barren suchen, z. B. Maple Leaf, Arche Noah …"
+          placeholder={t('catalog.searchPlaceholder')}
           onChange={(event) => {
             const next = event.target.value
             setQuery(next)
@@ -152,7 +155,7 @@ export function CatalogCombobox({
             type="button"
             className="catalog-clear"
             onClick={clear}
-            aria-label="Auswahl zurücksetzen"
+            aria-label={t('common.clear')}
           >
             <X size={14} />
           </button>
@@ -162,9 +165,7 @@ export function CatalogCombobox({
       {open && (
         <div className="catalog-dropdown" role="listbox">
           {options.length === 0 ? (
-            <div className="catalog-empty">
-              Kein Katalogartikel gefunden – Bezeichnung unten frei eingeben.
-            </div>
+            <div className="catalog-empty">{t('catalog.noResults')}</div>
           ) : (
             options.map((entry, index) => {
               const quote = quotes[entry.id]
@@ -181,17 +182,17 @@ export function CatalogCombobox({
                 >
                   <MetalBadge metal={entry.metal} size={28} />
                   <span className="catalog-option-main">
-                    <strong>{entry.name}</strong>
+                    <strong>{catalogDisplayName(entry.id, entry.name, t)}</strong>
                     <span>
-                      {METAL_META[entry.metal].label} ·{' '}
-                      {entry.kind === 'coin' ? 'Münze' : 'Barren'} ·{' '}
-                      {formatGrams(entry.fineWeightG)} fein
+                      {t(`metal.${entry.metal}`)} ·{' '}
+                      {entry.kind === 'coin' ? t('catalog.coin') : t('catalog.bar')} ·{' '}
+                      {formatGrams(entry.fineWeightG)} {t('common.fine')}
                     </span>
                   </span>
                   {quote && (
                     <span className="catalog-option-price">
                       {formatMoney(quote.ask, 'EUR')}
-                      <small>Verkauf</small>
+                      <small>{t('catalog.sale')}</small>
                     </span>
                   )}
                 </button>

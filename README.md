@@ -26,6 +26,17 @@ synchronisieren lässt.
 | --- |
 | ![Verkaufshistorie](docs/screenshots/sales.png) |
 
+Die Screenshots zeigen die deutsche Oberfläche. Die Sprache lässt sich in den Einstellungen
+auf Deutsch, Englisch, Spanisch oder Französisch umstellen:
+
+| English | Español |
+| --- | --- |
+| ![Englische Oberfläche](docs/screenshots/language-en.png) | ![Spanische Einstellungen](docs/screenshots/language-es.png) |
+
+| Français |
+| --- |
+| ![Französische Oberfläche](docs/screenshots/language-fr.png) |
+
 ## Funktionen
 
 - **Bestand erfassen:** typische Münzen und Barren (Krügerrand, Maple Leaf, Arche Noah,
@@ -46,6 +57,14 @@ synchronisieren lässt.
   Buchgewinn/-verlust und Rendite.
 - **Wertverlauf:** historische Portfolioentwicklung mit Einstandslinie, Zeiträume 1 M, 6 M,
   1 J, 5 J und Max.
+- **Übersichts-Zeitraum:** Das Chart auf der Übersichtsseite lässt sich zwischen 1 M, 3 M,
+  6 M, 1 J, 5 J und Max umschalten. Die Auswahl wird automatisch in der verschlüsselten
+  Datei gespeichert und beim nächsten Start wiederhergestellt.
+- **Sprachen:** Deutsch, English, Español und Français – inklusive Datums-, Zahlen- und
+  Währungsformat. Die Sprache wird ebenfalls in der Datei gespeichert.
+- **Angezeigte Metalle:** In den Einstellungen lässt sich festlegen, welche Spotpreis-Karten
+  (Gold, Silber, Platin) auf der Übersichtsseite erscheinen. Portfoliowert und Allokation
+  bleiben davon unberührt.
 - **Datenquellenverwaltung:** Quellen priorisieren, aktivieren, testen, bearbeiten und eigene
   JSON-/CSV-Schnittstellen hinzufügen.
 - **Verschlüsselte Einzeldatei:** AES-256-GCM mit scrypt-Schlüsselableitung; automatische
@@ -102,8 +121,8 @@ npm run dist
 
 erzeugt unter `release/`:
 
-- `value-0.3.0-setup.exe` – Installer
-- `value-0.3.0-portable.exe` – portable Anwendung
+- `value-0.4.0-setup.exe` – Installer
+- `value-0.4.0-portable.exe` – portable Anwendung
 
 Die Builds sind nicht code-signiert; Windows SmartScreen kann daher warnen.
 Falls `electron-builder` den Electron-Download nicht abschließen kann, lässt sich die
@@ -217,6 +236,7 @@ src/
     schema.ts  Zod-Validierung der Portfoliodatei
     sources/   Adapter und Parser
   renderer/    React-UI (Dashboard, Verlauf, Einstellungen)
+    lib/i18n.ts Übersetzungen (DE/EN/ES/FR) und Formatierung
 tests/         Vitest-Unit-Tests
 docs/          Quellenrecherche und Screenshots
 ```
@@ -231,7 +251,16 @@ npm test
 
 Abgedeckt: Vault-Roundtrip, falsches Passwort, Passwortwechsel, Backup, Parsergenauigkeit
 (Yahoo, Gold-API, Goldprice, Stooq, GOLD.DE-Händlerpreise, generische JSON-/CSV-Quellen),
-Währungsumrechnung, Bewertung, Tagesveränderung, Verlauf und Schema-Validierung.
+Währungsumrechnung, Bewertung, Tagesveränderung, Verlauf, Schema-Validierung sowie die
+Vollständigkeit aller Übersetzungsschlüssel in allen vier Sprachen.
+
+## Sprachen
+
+Die Oberfläche ist auf Deutsch, Englisch, Spanisch und Französisch verfügbar. Die Auswahl
+unter **Einstellungen → Sprache** wirkt sofort und wird zusammen mit dem Portfolio
+gespeichert. Beim gesperrten Portfolio verwendet die Anmeldemaske die zuletzt gewählte
+Sprache. Zahlen, Datum und Währung folgen dem jeweiligen Locale (z. B. `22.025,13 €` vs.
+`€22,025.13`).
 
 ## Bekannte Grenzen / Roadmap
 
@@ -250,5 +279,5 @@ Währungsumrechnung, Bewertung, Tagesveränderung, Verlauf und Schema-Validierun
 
 ## Lizenz / Status
 
-Privates Projekt unter `ryzze-in/value`. Version 0.3.0. Nutzung auf eigene Verantwortung;
+Privates Projekt unter `ryzze-in/value`. Version 0.4.0. Nutzung auf eigene Verantwortung;
 Datenquellen unterliegen den Bedingungen der jeweiligen Anbieter.

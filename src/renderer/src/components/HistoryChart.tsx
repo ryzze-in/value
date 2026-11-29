@@ -11,6 +11,7 @@ import {
 import type { Currency } from '@shared/types'
 import { downsample, type HistoryPoint } from '@shared/valuation'
 import { formatDate, formatMoney, formatMoneyCompact } from '../lib/format'
+import { useI18n } from '../lib/useI18n'
 
 interface TooltipPayloadEntry {
   value?: number | string
@@ -22,12 +23,14 @@ function HistoryTooltip({
   active,
   payload,
   label,
-  currency
+  currency,
+  t
 }: {
   active?: boolean
   payload?: TooltipPayloadEntry[]
   label?: string | number
   currency: Currency
+  t: (key: string, vars?: Record<string, string | number>) => string
 }): React.JSX.Element | null {
   if (!active || !payload || payload.length === 0) return null
   const value = payload.find((entry) => entry.dataKey === 'value')?.value
@@ -38,13 +41,13 @@ function HistoryTooltip({
       <span className="chart-tooltip-date">{formatDate(date)}</span>
       <div>
         <span className="chart-tooltip-dot gold" />
-        <span>Portfoliowert</span>
+        <span>{t('history.portfolioValue')}</span>
         <strong>{formatMoney(value === undefined ? undefined : Number(value), currency)}</strong>
       </div>
       {invested !== undefined && invested !== null && (
         <div>
           <span className="chart-tooltip-dot muted" />
-          <span>Einstand</span>
+          <span>{t('history.invested')}</span>
           <strong>{formatMoney(Number(invested), currency)}</strong>
         </div>
       )}
@@ -59,6 +62,7 @@ export function HistoryChart({
   points: HistoryPoint[]
   currency: Currency
 }): React.JSX.Element {
+  const { t, locale } = useI18n()
   const data = downsample(points, 600)
   const hasInvested = data.some((point) => point.invested !== undefined)
 
@@ -82,7 +86,9 @@ export function HistoryChart({
             minTickGap={50}
             tickFormatter={(value: string) => {
               const date = new Date(`${value}T12:00:00`)
-              return new Intl.DateTimeFormat('de-DE', { month: 'short', year: '2-digit' }).format(date)
+              return new Intl.DateTimeFormat(locale, { month: 'short', year: '2-digit' }).format(
+                date
+              )
             }}
           />
           <YAxis
@@ -94,7 +100,7 @@ export function HistoryChart({
             domain={['auto', 'auto']}
           />
           <Tooltip
-            content={<HistoryTooltip currency={currency} />}
+            content={<HistoryTooltip currency={currency} t={t} />}
             cursor={{ stroke: 'var(--border-strong)', strokeDasharray: '4 4' }}
           />
           {hasInvested && (

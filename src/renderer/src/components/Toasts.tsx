@@ -1,9 +1,11 @@
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react'
 import { useApp } from '../store'
+import { useI18n } from '../lib/useI18n'
 
 export function Toasts(): React.JSX.Element {
   const toasts = useApp((state) => state.toasts)
   const dismissToast = useApp((state) => state.dismissToast)
+  const { t } = useI18n()
 
   return (
     <div className="toasts" aria-live="polite">
@@ -18,7 +20,7 @@ export function Toasts(): React.JSX.Element {
               type="button"
               className="toast-close"
               onClick={() => dismissToast(toast.id)}
-              aria-label="Schließen"
+              aria-label={t('toast.close')}
             >
               <X size={14} />
             </button>

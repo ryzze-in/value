@@ -2,7 +2,8 @@ import { ArrowDownRight, ArrowUpRight } from 'lucide-react'
 import { Area, AreaChart, ResponsiveContainer } from 'recharts'
 import { METAL_META, TROY_OUNCE_GRAMS, type Metal, type PriceQuote } from '@shared/types'
 import type { DisplayMetalPrice } from '../lib/derive'
-import { formatMoney, formatPercent } from '../lib/format'
+import { formatDate, formatMoney, formatNumber, formatPercent } from '../lib/format'
+import { useI18n } from '../lib/useI18n'
 import { MetalBadge } from './MetalBadge'
 
 export function MetalPriceCard({
@@ -18,6 +19,7 @@ export function MetalPriceCard({
   sparkline: Array<{ date: string; value: number }>
   sourceLabel?: string
 }): React.JSX.Element {
+  const { t } = useI18n()
   const meta = METAL_META[metal]
   const currency = display?.currency ?? 'EUR'
   const positive = (display?.changePct ?? 0) >= 0
@@ -29,8 +31,10 @@ export function MetalPriceCard({
         <div className="metal-card-title">
           <MetalBadge metal={metal} size={34} />
           <div>
-            <strong>{meta.label}</strong>
-            <span>{meta.symbol} · {sourceLabel ?? 'Spot'}</span>
+            <strong>{t(`metal.${metal}`)}</strong>
+            <span>
+              {meta.symbol} · {sourceLabel ?? t('price.spot')}
+            </span>
           </div>
         </div>
         <span
@@ -49,15 +53,17 @@ export function MetalPriceCard({
 
       <div className="metal-card-price">
         <strong>{formatMoney(display?.perGram, currency, { maximumFractionDigits: 2 })}</strong>
-        <span>pro Gramm</span>
+        <span>{t('price.perGram')}</span>
       </div>
 
       <div className="metal-card-sub">
         <span>
-          {formatMoney(display?.perOz, currency)} / Feinunze
+          {t('price.perOunce', { price: formatMoney(display?.perOz, currency) })}
         </span>
         <span className="metal-card-ounce">
-          {(display ? display.perOz / TROY_OUNCE_GRAMS : 0) > 0 ? '1 oz = 31,1035 g' : ''}
+          {(display ? display.perOz / TROY_OUNCE_GRAMS : 0) > 0
+            ? `1 oz = ${formatNumber(TROY_OUNCE_GRAMS, 4)} g`
+            : ''}
         </span>
       </div>
 
@@ -88,10 +94,14 @@ export function MetalPriceCard({
       </div>
 
       <div className="metal-card-foot">
-        <span>{quote ? `Stand ${quote.date.split('-').reverse().join('.')}` : 'Keine Kursdaten'}</span>
+        <span>
+          {quote ? t('price.asOf', { date: formatDate(quote.date) }) : t('price.noData')}
+        </span>
         <span className={positive ? 'positive' : 'negative'}>
           {display?.changeAbs !== undefined
-            ? `${formatMoney(display.changeAbs, currency, { sign: true })} heute`
+            ? t('price.today', {
+                value: formatMoney(display.changeAbs, currency, { sign: true })
+              })
             : ''}
         </span>
       </div>

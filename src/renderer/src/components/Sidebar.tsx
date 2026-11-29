@@ -4,13 +4,14 @@ import { METALS, METAL_META } from '@shared/types'
 import { useApp } from '../store'
 import { displayMetalPrice } from '../lib/derive'
 import { errorText, formatMoney, formatPercent } from '../lib/format'
+import { useI18n } from '../lib/useI18n'
 import { Logo } from './Logo'
 import { MetalBadge } from './MetalBadge'
 
 const NAV = [
-  { id: 'portfolio' as const, label: 'Portfolio', icon: LayoutDashboard },
-  { id: 'history' as const, label: 'Wertverlauf', icon: TrendingUp },
-  { id: 'settings' as const, label: 'Einstellungen', icon: Settings }
+  { id: 'portfolio' as const, labelKey: 'nav.portfolio', icon: LayoutDashboard },
+  { id: 'history' as const, labelKey: 'nav.history', icon: TrendingUp },
+  { id: 'settings' as const, labelKey: 'nav.settings', icon: Settings }
 ]
 
 export function Sidebar(): React.JSX.Element {
@@ -21,17 +22,18 @@ export function Sidebar(): React.JSX.Element {
   const saveState = useApp((state) => state.saveState)
   const lock = useApp((state) => state.lock)
   const pushToast = useApp((state) => state.pushToast)
+  const { t } = useI18n()
 
   const theme = data?.settings.theme ?? 'dark'
   const currency = data?.settings.currency ?? 'EUR'
   const saveLabel =
     saveState === 'saving'
-      ? 'Speichert…'
+      ? t('common.saving')
       : saveState === 'error'
-        ? 'Speicherfehler'
+        ? t('nav.saveError')
         : saveState === 'saved'
-          ? 'Gespeichert'
-          : 'Bereit'
+          ? t('common.saved')
+          : t('common.ready')
 
   async function handleLock(): Promise<void> {
     try {
@@ -45,10 +47,10 @@ export function Sidebar(): React.JSX.Element {
     <aside className="sidebar">
       <div className="sidebar-brand">
         <Logo size={34} wordmark />
-        <span className="sidebar-tag">Portfolio</span>
+        <span className="sidebar-tag">{t('nav.portfolio')}</span>
       </div>
 
-      <nav className="sidebar-nav" aria-label="Hauptnavigation">
+      <nav className="sidebar-nav" aria-label={t('nav.portfolio')}>
         {NAV.map((item) => {
           const Icon = item.icon
           return (
@@ -59,7 +61,7 @@ export function Sidebar(): React.JSX.Element {
               onClick={() => setPage(item.id)}
             >
               <Icon size={18} />
-              <span>{item.label}</span>
+              <span>{t(item.labelKey)}</span>
             </button>
           )
         })}
@@ -67,8 +69,8 @@ export function Sidebar(): React.JSX.Element {
 
       <div className="sidebar-market">
         <div className="sidebar-heading">
-          <span>Spotpreise</span>
-          <span className="live-dot" title="Kurse werden regelmäßig aktualisiert" />
+          <span>{t('nav.spotPrices')}</span>
+          <span className="live-dot" title={t('nav.spotPrices')} />
         </div>
         <div className="ticker-list">
           {METALS.map((metal) => {
@@ -78,8 +80,11 @@ export function Sidebar(): React.JSX.Element {
               <div className="ticker" key={metal}>
                 <MetalBadge metal={metal} size={26} />
                 <div className="ticker-copy">
-                  <strong>{METAL_META[metal].label}</strong>
-                  <span>{formatMoney(display?.perGram, currency, { maximumFractionDigits: 2 })} / g</span>
+                  <strong>{t(`metal.${metal}`)}</strong>
+                  <span>
+                    {formatMoney(display?.perGram, currency, { maximumFractionDigits: 2 })} /{' '}
+                    {t('common.gram')}
+                  </span>
                 </div>
                 <span
                   className={`ticker-change ${
@@ -102,13 +107,13 @@ export function Sidebar(): React.JSX.Element {
         <div className={`save-indicator ${saveState}`}>
           <span className="save-dot" />
           <span>{saveLabel}</span>
-          {theme === 'system' && <span className="system-tag">Auto</span>}
+          {theme === 'system' && <span className="system-tag">{t('theme.system')}</span>}
         </div>
         <button type="button" className="lock-button" onClick={() => void handleLock()}>
           <Lock size={16} />
-          Sperren
+          {t('nav.lock')}
         </button>
-        <div className="sidebar-meta">value v0.3 · lokal</div>
+        <div className="sidebar-meta">value v0.4 · {t('common.local')}</div>
       </div>
     </aside>
   )

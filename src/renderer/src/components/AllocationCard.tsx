@@ -2,15 +2,17 @@ import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
 import { METAL_META } from '@shared/types'
 import type { PortfolioSummary } from '@shared/valuation'
 import { formatGrams, formatMoney, formatPercent } from '../lib/format'
+import { useI18n } from '../lib/useI18n'
 
 export function AllocationCard({ summary }: { summary: PortfolioSummary }): React.JSX.Element {
+  const { t } = useI18n()
   const hasData = summary.allocations.length > 0
   return (
     <section className="allocation-card">
       <div className="card-heading">
         <div>
-          <span className="eyebrow">Allokation</span>
-          <h3>Verteilung</h3>
+          <span className="eyebrow">{t('allocation.eyebrow')}</span>
+          <h3>{t('allocation.title')}</h3>
         </div>
         <span className="card-heading-meta">{formatGrams(summary.fineWeightTotal)}</span>
       </div>
@@ -51,12 +53,12 @@ export function AllocationCard({ summary }: { summary: PortfolioSummary }): Reac
                 </PieChart>
               </ResponsiveContainer>
               <div className="donut-center">
-                <span>Portfoliowert</span>
+                <span>{t('allocation.value')}</span>
                 <strong>{formatMoney(summary.currentValue, summary.quoteCurrency)}</strong>
               </div>
             </>
           ) : (
-            <div className="donut-empty">Noch keine Positionen</div>
+            <div className="donut-empty">{t('allocation.empty')}</div>
           )}
         </div>
 
@@ -68,7 +70,7 @@ export function AllocationCard({ summary }: { summary: PortfolioSummary }): Reac
                   className="allocation-dot"
                   style={{ background: METAL_META[entry.metal].color }}
                 />
-                <span className="allocation-name">{METAL_META[entry.metal].label}</span>
+                <span className="allocation-name">{t(`metal.${entry.metal}`)}</span>
                 <span className="allocation-pct">{formatPercent(entry.pct, { digits: 1 })}</span>
                 <span className="allocation-value">
                   {formatMoney(entry.value, summary.quoteCurrency)}
@@ -77,9 +79,7 @@ export function AllocationCard({ summary }: { summary: PortfolioSummary }): Reac
               </div>
             ))
           ) : (
-            <p className="muted small">
-              Fügen Sie eine Position hinzu, um die Verteilung nach Metall zu sehen.
-            </p>
+            <p className="muted small">{t('allocation.hint')}</p>
           )}
         </div>
       </div>

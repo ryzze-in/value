@@ -59,6 +59,9 @@ describe('portfolio schema', () => {
     }
     const parsed = parseAppData(old)
     expect(parsed.settings.retailEnabled).toBe(true)
+    expect(parsed.settings.language).toBe('de')
+    expect(parsed.settings.overviewRange).toBe('3M')
+    expect(parsed.settings.visibleMetals).toEqual(['gold', 'silver', 'platinum'])
     expect(parsed.holdings[0]?.priceMode).toBeUndefined()
     expect(parsed.sales).toEqual([])
   })

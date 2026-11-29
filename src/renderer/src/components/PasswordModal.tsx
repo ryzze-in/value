@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Eye, EyeOff, KeyRound, Loader2, ShieldCheck, X } from 'lucide-react'
 import { useApp } from '../store'
 import { errorText } from '../lib/format'
+import { useI18n } from '../lib/useI18n'
 
 export function PasswordModal({
   open,
@@ -12,6 +13,7 @@ export function PasswordModal({
 }): React.JSX.Element | null {
   const data = useApp((state) => state.data)
   const pushToast = useApp((state) => state.pushToast)
+  const { t } = useI18n()
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -44,29 +46,29 @@ export function PasswordModal({
     setError(null)
     if (!data) return
     if (newPassword.length < 8) {
-      setError('Das neue Passwort muss mindestens 8 Zeichen lang sein.')
+      setError(t('password.tooShort'))
       return
     }
     if (newPassword !== confirm) {
-      setError('Die neuen Passwörter stimmen nicht überein.')
+      setError(t('password.mismatch'))
       return
     }
     if (newPassword === currentPassword) {
-      setError('Das neue Passwort muss sich vom aktuellen unterscheiden.')
+      setError(t('password.same'))
       return
     }
     setBusy(true)
     try {
       await useApp.getState().saveNow()
       if (useApp.getState().saveState === 'error') {
-        throw new Error('Das Portfolio konnte vor der Passwortänderung nicht gespeichert werden.')
+        throw new Error(t('errors.passwordSaveFailed'))
       }
       await window.api.vault.changePassword({
         currentPassword,
         newPassword,
         data
       })
-      pushToast('Passwort geändert. Die Datei wurde neu verschlüsselt.', 'success')
+      pushToast(t('password.changed'), 'success')
       onClose()
     } catch (changeError) {
       setError(errorText(changeError))
@@ -81,10 +83,10 @@ export function PasswordModal({
         className="modal password-modal"
         role="dialog"
         aria-modal="true"
-        aria-label="Passwort ändern"
+        aria-label={t('password.title')}
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <button type="button" className="modal-close" onClick={onClose} aria-label="Schließen">
+        <button type="button" className="modal-close" onClick={onClose} aria-label={t('common.close')}>
           <X size={18} />
         </button>
         <div className="modal-heading">
@@ -92,13 +94,13 @@ export function PasswordModal({
             <KeyRound size={20} />
           </span>
           <div>
-            <span className="eyebrow">Sicherheit</span>
-            <h2>Passwort ändern</h2>
+            <span className="eyebrow">{t('settings.securityTitle')}</span>
+            <h2>{t('password.title')}</h2>
           </div>
         </div>
 
         <div className="field">
-          <label htmlFor="pw-current">Aktuelles Passwort</label>
+          <label htmlFor="pw-current">{t('password.current')}</label>
           <input
             id="pw-current"
             type={show ? 'text' : 'password'}
@@ -108,7 +110,7 @@ export function PasswordModal({
           />
         </div>
         <div className="field">
-          <label htmlFor="pw-new">Neues Passwort</label>
+          <label htmlFor="pw-new">{t('password.new')}</label>
           <div className="input-with-action">
             <input
               id="pw-new"
@@ -116,20 +118,20 @@ export function PasswordModal({
               value={newPassword}
               autoComplete="new-password"
               onChange={(event) => setNewPassword(event.target.value)}
-              placeholder="Mindestens 8 Zeichen"
+              placeholder={t('auth.passwordPlaceholder')}
             />
             <button
               type="button"
               className="input-action"
               onClick={() => setShow((value) => !value)}
-              aria-label={show ? 'Passwörter verbergen' : 'Passwörter anzeigen'}
+              aria-label={show ? t('common.hide') : t('common.show')}
             >
               {show ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>
           </div>
         </div>
         <div className="field">
-          <label htmlFor="pw-confirm">Neues Passwort wiederholen</label>
+          <label htmlFor="pw-confirm">{t('password.confirm')}</label>
           <input
             id="pw-confirm"
             type={show ? 'text' : 'password'}
@@ -144,21 +146,18 @@ export function PasswordModal({
 
         <div className="inline-note">
           <ShieldCheck size={15} />
-          <span>
-            Die Datei wird mit einem neuen Salt und Schlüssel neu verschlüsselt. Das alte
-            Passwort wird danach nicht mehr akzeptiert.
-          </span>
+          <span>{t('password.note')}</span>
         </div>
 
         {error && <div className="inline-alert">{error}</div>}
 
         <div className="modal-actions">
           <button type="button" className="button ghost" onClick={onClose}>
-            Abbrechen
+            {t('common.cancel')}
           </button>
           <button type="button" className="button primary" onClick={() => void submit()} disabled={busy}>
             {busy ? <Loader2 size={16} className="spin" /> : <KeyRound size={16} />}
-            Passwort ändern
+            {t('password.change')}
           </button>
         </div>
       </div>

@@ -618,6 +618,45 @@ code {
   flex: 1;
 }
 
+.language-switch button {
+  font-size: 10.5px;
+  padding: 6px 4px;
+}
+
+.metal-visibility {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.metal-visibility-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px 5px 6px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg-soft);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 550;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.metal-visibility-item:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.metal-visibility-item.active {
+  border-color: rgba(216, 180, 90, 0.38);
+  background: var(--gold-soft);
+  color: var(--text);
+}
+
 .switch {
   position: relative;
   display: inline-flex;
@@ -1732,9 +1771,34 @@ code {
   font-variant-numeric: tabular-nums;
 }
 
+.hero-trend-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hero-trend-range {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 5px;
+}
+
+.segmented.mini {
+  padding: 2px;
+  gap: 1px;
+  border-radius: 7px;
+}
+
+.segmented.mini button {
+  padding: 3px 7px;
+  border-radius: 5px;
+  font-size: 9px;
+  line-height: 1.2;
+}
+
 .hero-trend-chart {
-  height: 136px;
-  margin: 4px -4px -4px;
+  height: 112px;
+  margin: 2px -4px -4px;
 }
 
 .hero-spark-empty {
@@ -1883,6 +1947,14 @@ code {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
   margin-bottom: 30px;
+}
+
+.metal-grid.visible-1 {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.metal-grid.visible-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .metal-card {
@@ -3609,6 +3681,15 @@ code {
     grid-column: span 2;
   }
 
+  .metal-grid.visible-1 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .metal-grid.visible-1 .metal-card:last-child,
+  .metal-grid.visible-2 .metal-card:last-child {
+    grid-column: auto;
+  }
+
   .settings-grid {
     grid-template-columns: 1fr;
   }
@@ -3744,6 +3825,10 @@ code {
   }
 
   .metal-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .metal-grid.visible-2 {
     grid-template-columns: 1fr;
   }
 
