@@ -15,6 +15,7 @@ import type {
   CreateVaultArgs,
   FxRequestArgs,
   HistoryRequestArgs,
+  Language,
   QuotesRequestArgs,
   RetailRequestArgs,
   SourceTestArgs,
@@ -39,6 +40,62 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+const DIALOG_TEXTS: Record<
+  Language,
+  {
+    saveTitle: string
+    saveButton: string
+    saveFilter: string
+    openTitle: string
+    openButton: string
+    openFilter: string
+    allFiles: string
+  }
+> = {
+  de: {
+    saveTitle: 'Neues value-Portfolio speichern',
+    saveButton: 'Portfolio anlegen',
+    saveFilter: 'value-Portfolio',
+    openTitle: 'value-Portfolio öffnen',
+    openButton: 'Öffnen',
+    openFilter: 'value-Portfolio',
+    allFiles: 'Alle Dateien'
+  },
+  en: {
+    saveTitle: 'Save new value portfolio',
+    saveButton: 'Create portfolio',
+    saveFilter: 'value portfolio',
+    openTitle: 'Open value portfolio',
+    openButton: 'Open',
+    openFilter: 'value portfolio',
+    allFiles: 'All files'
+  },
+  es: {
+    saveTitle: 'Guardar nueva cartera de value',
+    saveButton: 'Crear cartera',
+    saveFilter: 'Cartera de value',
+    openTitle: 'Abrir cartera de value',
+    openButton: 'Abrir',
+    openFilter: 'Cartera de value',
+    allFiles: 'Todos los archivos'
+  },
+  fr: {
+    saveTitle: 'Enregistrer le nouveau portefeuille value',
+    saveButton: 'Créer le portefeuille',
+    saveFilter: 'Portefeuille value',
+    openTitle: 'Ouvrir le portefeuille value',
+    openButton: 'Ouvrir',
+    openFilter: 'Portefeuille value',
+    allFiles: 'Tous les fichiers'
+  }
+}
+
+function dialogTexts(language: unknown): (typeof DIALOG_TEXTS)[Language] {
+  return language === 'en' || language === 'es' || language === 'fr'
+    ? DIALOG_TEXTS[language]
+    : DIALOG_TEXTS.de
+}
+
 export function registerIpc(): void {
   ipcMain.handle('app:info', () => ({
     version: app.getVersion(),
@@ -52,13 +109,14 @@ export function registerIpc(): void {
     await shell.openExternal(parsed.toString())
   })
 
-  ipcMain.handle('vault:choose-create-path', async (event) => {
+  ipcMain.handle('vault:choose-create-path', async (event, language: unknown) => {
     const window = parentWindow(event)
+    const text = dialogTexts(language)
     const options: SaveDialogOptions = {
-      title: 'Neues value-Portfolio speichern',
+      title: text.saveTitle,
       defaultPath: join(app.getPath('documents'), 'value-portfolio.value'),
-      buttonLabel: 'Portfolio anlegen',
-      filters: [{ name: 'value-Portfolio', extensions: ['value'] }],
+      buttonLabel: text.saveButton,
+      filters: [{ name: text.saveFilter, extensions: ['value'] }],
       properties: ['createDirectory', 'showOverwriteConfirmation']
     }
     const result = window
@@ -67,15 +125,16 @@ export function registerIpc(): void {
     return result.canceled ? null : result.filePath ?? null
   })
 
-  ipcMain.handle('vault:choose-open-path', async (event) => {
+  ipcMain.handle('vault:choose-open-path', async (event, language: unknown) => {
     const window = parentWindow(event)
+    const text = dialogTexts(language)
     const options: OpenDialogOptions = {
-      title: 'value-Portfolio öffnen',
-      buttonLabel: 'Öffnen',
+      title: text.openTitle,
+      buttonLabel: text.openButton,
       properties: ['openFile'],
       filters: [
-        { name: 'value-Portfolio', extensions: ['value'] },
-        { name: 'Alle Dateien', extensions: ['*'] }
+        { name: text.openFilter, extensions: ['value'] },
+        { name: text.allFiles, extensions: ['*'] }
       ]
     }
     const result = window

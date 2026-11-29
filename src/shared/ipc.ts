@@ -4,6 +4,7 @@ import type {
   CreateVaultArgs,
   FxRequestArgs,
   HistoryRequestArgs,
+  Language,
   QuotesRequestArgs,
   SourceConfig,
   SourceTestArgs,
@@ -24,8 +25,8 @@ export interface ValueApi {
     openExternal: (url: string) => Promise<void>
   }
   vault: {
-    chooseCreatePath: () => Promise<string | null>
-    chooseOpenPath: () => Promise<string | null>
+    chooseCreatePath: (language?: Language) => Promise<string | null>
+    chooseOpenPath: (language?: Language) => Promise<string | null>
     recent: () => Promise<VaultInfo[]>
     forget: (path: string) => Promise<void>
     create: (args: CreateVaultArgs) => Promise<VaultSessionInfo>

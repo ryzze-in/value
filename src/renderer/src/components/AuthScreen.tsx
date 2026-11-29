@@ -18,6 +18,7 @@ import {
   Coins
 } from 'lucide-react'
 import { errorText } from '../lib/format'
+import { getLanguage } from '../lib/i18n'
 import { useApp } from '../store'
 import { useI18n } from '../lib/useI18n'
 import { Logo } from './Logo'
@@ -86,7 +87,7 @@ export function AuthScreen(): React.JSX.Element {
 
   async function chooseCreate(): Promise<void> {
     setError(null)
-    const selected = await window.api.vault.chooseCreatePath()
+    const selected = await window.api.vault.chooseCreatePath(getLanguage())
     if (!selected) return
     setPath(selected)
     resetForm()
@@ -95,7 +96,7 @@ export function AuthScreen(): React.JSX.Element {
 
   async function chooseOpen(): Promise<void> {
     setError(null)
-    const selected = await window.api.vault.chooseOpenPath()
+    const selected = await window.api.vault.chooseOpenPath(getLanguage())
     if (!selected) return
     setPath(selected)
     resetForm()

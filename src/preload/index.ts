@@ -7,8 +7,8 @@ const api: ValueApi = {
     openExternal: (url) => ipcRenderer.invoke('app:open-external', url)
   },
   vault: {
-    chooseCreatePath: () => ipcRenderer.invoke('vault:choose-create-path'),
-    chooseOpenPath: () => ipcRenderer.invoke('vault:choose-open-path'),
+    chooseCreatePath: (language) => ipcRenderer.invoke('vault:choose-create-path', language),
+    chooseOpenPath: (language) => ipcRenderer.invoke('vault:choose-open-path', language),
     recent: () => ipcRenderer.invoke('vault:recent'),
     forget: (path) => ipcRenderer.invoke('vault:forget', path),
     create: (args) => ipcRenderer.invoke('vault:create', args),
