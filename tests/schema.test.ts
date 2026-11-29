@@ -60,5 +60,6 @@ describe('portfolio schema', () => {
     const parsed = parseAppData(old)
     expect(parsed.settings.retailEnabled).toBe(true)
     expect(parsed.holdings[0]?.priceMode).toBeUndefined()
+    expect(parsed.sales).toEqual([])
   })
 })

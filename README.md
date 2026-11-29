@@ -18,9 +18,13 @@ synchronisieren lässt.
 | --- | --- |
 | ![Willkommen](docs/screenshots/welcome.png) | ![Autovervollständigung](docs/screenshots/autocomplete.png) |
 
-| Position mit Händlerpreis |
+| Position mit Händlerpreis | Verkauf erfassen |
+| --- | --- |
+| ![Position erfassen](docs/screenshots/holding.png) | ![Verkauf erfassen](docs/screenshots/sale.png) |
+
+| Verkaufshistorie |
 | --- |
-| ![Position erfassen](docs/screenshots/holding.png) |
+| ![Verkaufshistorie](docs/screenshots/sales.png) |
 
 ## Funktionen
 
@@ -30,6 +34,10 @@ synchronisieren lässt.
 - **Händlerpreise pro Typ:** aktuelle Verkaufs- und Ankaufspreise von GOLD.DE für die
   Katalogartikel (z. B. Maple Leaf, Arche Noah) – automatisch für Katalogpositionen,
   pro Position auf Metallwert oder Ankaufspreis umstellbar.
+- **Kauf & Verkauf:** Beim Erfassen wird zwischen Kauf und Verkauf unterschieden. Ein
+  Verkauf reduziert den bestehenden Bestand, prüft die verfügbare Menge und protokolliert
+  den Verkaufserlös. Bei Verkauf wird der Händlerankaufspreis, bei Kauf der
+  Händlerverkaufspreis vorausgewählt.
 - **Feingewicht & Aufschlag:** Bewertung nach Feingewicht; Sammler-/Händleraufschlag pro
   Position optional.
 - **Aktueller Wert:** Spotpreise für Gold, Silber und Platin, umgerechnet in EUR, USD, CHF
@@ -94,8 +102,8 @@ npm run dist
 
 erzeugt unter `release/`:
 
-- `value-0.2.0-setup.exe` – Installer
-- `value-0.2.0-portable.exe` – portable Anwendung
+- `value-0.3.0-setup.exe` – Installer
+- `value-0.3.0-portable.exe` – portable Anwendung
 
 Die Builds sind nicht code-signiert; Windows SmartScreen kann daher warnen.
 Falls `electron-builder` den Electron-Download nicht abschließen kann, lässt sich die
@@ -113,10 +121,13 @@ npx electron-builder --win --config.electronDist=node_modules/electron/dist
 3. **Position hinzufügen:** Münze/Barren über die Autovervollständigung suchen oder eigene
    Werte eingeben, Anzahl und Feingewicht prüfen. Bei Katalogartikeln wird der aktuelle
    GOLD.DE-Händlerpreis geladen.
-4. **Bewertung wählen:** Metallwert (Spot + Aufschlag), Händlerverkaufs- oder
+4. **Kauf oder Verkauf wählen:** Beim Kauf wird der Händlerverkaufspreis vorausgewählt.
+   Beim Verkauf wird der aktuelle Bestand angezeigt, die Menge geprüft und der
+   Händlerankaufspreis vorausgewählt.
+5. **Bewertung wählen:** Metallwert (Spot + Aufschlag), Händlerverkaufs- oder
    Händlerankaufspreis.
-5. Optional **Kaufdaten** aktivieren: Datum, Gesamtpreis und Währung.
-6. Fertig – Dashboard, Preiskarten und Wertverlauf aktualisieren sich automatisch.
+6. Optional **Kaufdaten** aktivieren: Datum, Gesamtpreis und Währung.
+7. Fertig – Dashboard, Preiskarten und Wertverlauf aktualisieren sich automatisch.
 
 Zum Ausprobieren lässt sich im leeren Portfolio ein **Beispielportfolio** laden.
 
@@ -200,6 +211,7 @@ src/
   preload/     contextBridge-API für den Renderer
   shared/      Domänenlogik (auch von Tests genutzt)
     catalog.ts Münz-/Barrenkatalog
+    holdings.ts Positionsgruppen und FIFO-Verkäufe
     retail.ts  GOLD.DE-Zuordnung und HTML-Parser für Händlerpreise
     valuation.ts Bewertung, Zusammenfassung, Verlauf
     schema.ts  Zod-Validierung der Portfoliodatei
@@ -227,7 +239,10 @@ Währungsumrechnung, Bewertung, Tagesveränderung, Verlauf und Schema-Validierun
   lizenzierte Quelle wäre genauer.
 - Händlerpreise werden aktuell von GOLD.DE geladen; die historische Entwicklung nutzt
   das aktuelle Aufgeld als Näherung, da keine freie Händlerpreis-Historie verfügbar ist.
-- Edelmetall-Steuern, Gebühren, Splits und Teilverkäufe sind noch nicht modelliert.
+- Verkäufe reduzieren den aktuellen Bestand und werden mit Erlös protokolliert. Der
+  Wertverlauf wird aus dem aktuellen Bestand berechnet und rekonstruiert keine
+  historischen Verkaufsbestände.
+- Edelmetall-Steuern, Gebühren und Splits sind noch nicht modelliert.
 - Noch keine Import-/Export-Funktion (CSV/PDF) und keine Mehrwährungsposition pro Kauf
   jenseits der vier unterstützten Währungen.
 - Kein automatischer Abgleich von Seriennummern oder Zertifikaten.
@@ -235,5 +250,5 @@ Währungsumrechnung, Bewertung, Tagesveränderung, Verlauf und Schema-Validierun
 
 ## Lizenz / Status
 
-Privates Projekt unter `ryzze-in/value`. Version 0.2.0. Nutzung auf eigene Verantwortung;
+Privates Projekt unter `ryzze-in/value`. Version 0.3.0. Nutzung auf eigene Verantwortung;
 Datenquellen unterliegen den Bedingungen der jeweiligen Anbieter.

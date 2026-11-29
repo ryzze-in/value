@@ -481,7 +481,7 @@ export function SettingsPage(): React.JSX.Element {
           <div>
             <h2>Über value</h2>
             <p>
-              Version {info?.version ?? '0.2.0'} · {info?.platform ?? '–'} · lokale
+              Version {info?.version ?? '0.3.0'} · {info?.platform ?? '–'} · lokale
               Desktop-Anwendung
             </p>
           </div>

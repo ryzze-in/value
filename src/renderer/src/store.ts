@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { createEmptyData, createSampleData, defaultSettings } from '@shared/defaults'
-import { METALS, type AppData, type Currency, type FetchWarning, type Holding, type Metal, type PriceQuote, type RetailQuote, type Settings, type SourceConfig, type VaultInfo } from '@shared/types'
+import { applySaleToHoldings, findHoldingGroup } from '@shared/holdings'
+import { METALS, type AppData, type Currency, type FetchWarning, type Holding, type Metal, type PriceQuote, type RetailQuote, type SaleRecord, type Settings, type SourceConfig, type VaultInfo } from '@shared/types'
 import {
   activityStartDate,
   addDaysKey,
@@ -61,6 +62,7 @@ interface AppStore {
   addHolding: (holding: Holding) => void
   updateHolding: (holding: Holding) => void
   deleteHolding: (id: string) => void
+  sellHolding: (groupKey: string, quantity: number, sale: SaleRecord) => void
   loadSample: () => void
   updateSettings: (patch: Partial<Pick<Settings, 'currency' | 'theme' | 'refreshMinutes' | 'retailEnabled'>>) => void
   setSources: (sources: SourceConfig[]) => void
@@ -424,6 +426,25 @@ export const useApp = create<AppStore>((set, get) => ({
 
   deleteHolding(id) {
     commit((data) => ({ ...data, holdings: data.holdings.filter((entry) => entry.id !== id) }))
+    void get().refreshMarket()
+  },
+
+  sellHolding(groupKey, quantity, sale) {
+    const data = get().data
+    if (!data) throw new Error('Das Portfolio ist nicht geladen.')
+    const group = findHoldingGroup(data.holdings, groupKey)
+    if (!group) throw new Error('Die ausgewählte Position wurde nicht gefunden.')
+    if (quantity > group.quantity + 1e-9) {
+      throw new Error(
+        `Es sind nur ${group.quantity} Stück vorhanden – es können nicht ${quantity} verkauft werden.`
+      )
+    }
+    const nextHoldings = applySaleToHoldings(data.holdings, groupKey, quantity)
+    commit((current) => ({
+      ...current,
+      holdings: nextHoldings,
+      sales: [sale, ...(current.sales ?? [])]
+    }))
     void get().refreshMarket()
   },
 

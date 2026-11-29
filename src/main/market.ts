@@ -311,7 +311,7 @@ export async function fetchFx(args: FxRequestArgs): Promise<FxResult> {
     url,
     headers: {
       Accept: 'application/json',
-      'User-Agent': 'value/0.2 (private portfolio app)'
+      'User-Agent': 'value/0.3 (private portfolio app)'
     }
   }
 
@@ -380,7 +380,7 @@ export async function fetchRetailQuotes(args: RetailRequestArgs): Promise<Retail
           headers: {
             Accept: 'text/html,application/xhtml+xml',
             'User-Agent':
-              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 value/0.2',
+              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 value/0.3',
             Referer: 'https://www.gold.de/'
           }
         }

@@ -93,6 +93,25 @@ export interface Holding {
   addedAt: string
 }
 
+export interface SaleRecord {
+  id: string
+  /** Sale date (YYYY-MM-DD). */
+  date: string
+  name: string
+  kind: ItemKind
+  metal: Metal
+  catalogId?: string
+  quantity: number
+  /** Fine metal content per unit, in grams. */
+  fineWeightG: number
+  /** Total proceeds in the sale currency. */
+  proceeds: number
+  currency: Currency
+  /** Price basis that was selected when the sale was recorded. */
+  priceMode: 'melt' | 'ask' | 'bid'
+  createdAt: string
+}
+
 export interface Settings {
   currency: Currency
   theme: Theme
@@ -109,6 +128,7 @@ export interface AppData {
   updatedAt: string
   settings: Settings
   holdings: Holding[]
+  sales: SaleRecord[]
 }
 
 /** One daily close, USD per troy ounce. */

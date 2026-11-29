@@ -591,6 +591,10 @@ code {
   border-radius: 7px;
   font-size: 12px;
   font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   transition:
     background 0.15s ease,
     color 0.15s ease;
@@ -2339,13 +2343,110 @@ code {
   gap: 1px;
 }
 
+.sales-section {
+  margin-top: 26px;
+}
+
+.sales-table {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.sales-head,
+.sale-row {
+  display: grid;
+  grid-template-columns: 92px minmax(190px, 1.5fr) 82px 132px 112px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 18px;
+}
+
+.sales-head {
+  height: 36px;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  color: var(--text-faint);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.sale-row {
+  min-height: 56px;
+  border-bottom: 1px solid var(--border);
+}
+
+.sale-row:last-child {
+  border-bottom: none;
+}
+
+.sale-date {
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sale-position {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.sale-position > div {
+  min-width: 0;
+}
+
+.sale-position strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sale-position span {
+  display: block;
+  color: var(--text-faint);
+  font-size: 9.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sale-quantity {
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sale-proceeds {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.sale-basis span {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--gold-soft);
+  color: var(--gold);
+  font-size: 9px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .data-warnings {
   margin-top: 18px;
   color: var(--text-faint);
   font-size: 11px;
-}
-
-.data-warnings summary {
+}.data-warnings summary {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -3205,6 +3306,74 @@ code {
 
 .form-section-title-row .form-section-title {
   margin-bottom: 1px;
+}
+
+.transaction-toggle {
+  margin-bottom: 18px;
+}
+
+.transaction-toggle .segmented {
+  background: var(--bg-soft);
+}
+
+.transaction-toggle .segmented button {
+  height: 36px;
+  font-size: 12.5px;
+}
+
+.transaction-hint {
+  display: block;
+  margin-top: 6px;
+  color: var(--text-faint);
+  font-size: 10.5px;
+  text-align: center;
+}
+
+.stock-hint {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--gold);
+  font-size: 10.5px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+
+.stock-hint.negative {
+  color: var(--negative);
+}
+
+.selected-position {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-soft);
+}
+
+.selected-position > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.selected-position strong {
+  font-size: 12.5px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.selected-position span {
+  color: var(--text-faint);
+  font-size: 10.5px;
+}
+
+.sale-preview {
+  grid-template-columns: 1.2fr 1fr 1fr;
 }
 
 .form-section-note {

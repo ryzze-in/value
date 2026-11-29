@@ -40,6 +40,21 @@ export const PurchaseSchema = z.object({
   currency: currencySchema
 })
 
+export const SaleSchema = z.object({
+  id: z.string().min(1),
+  date: isoDate,
+  name: z.string().min(1).max(200),
+  kind: z.enum(ITEM_KINDS),
+  metal: metalSchema,
+  catalogId: z.string().optional(),
+  quantity: z.number().finite().positive(),
+  fineWeightG: z.number().finite().positive(),
+  proceeds: z.number().finite().min(0),
+  currency: currencySchema,
+  priceMode: z.enum(['melt', 'ask', 'bid']),
+  createdAt: isoDateTime
+})
+
 export const HoldingSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1).max(200),
@@ -69,7 +84,8 @@ export const AppDataSchema = z.object({
   createdAt: isoDateTime,
   updatedAt: isoDateTime,
   settings: SettingsSchema,
-  holdings: z.array(HoldingSchema).max(5000)
+  holdings: z.array(HoldingSchema).max(5000),
+  sales: z.array(SaleSchema).max(5000).default([])
 })
 
 export function parseAppData(input: unknown): AppData {

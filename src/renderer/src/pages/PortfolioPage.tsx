@@ -25,6 +25,7 @@ import { HoldingsTable } from '../components/HoldingsTable'
 import { HoldingModal } from '../components/HoldingModal'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { HeroSpark } from '../components/HeroSpark'
+import { SalesTable } from '../components/SalesTable'
 
 export function PortfolioPage(): React.JSX.Element {
   const data = useApp((state) => state.data)
@@ -51,6 +52,7 @@ export function PortfolioPage(): React.JSX.Element {
   if (!data || !summary) return <></>
 
   const currency = data.settings.currency
+  const sales = data.sales ?? []
   const trendChange =
     trend.length > 1 && trend[0] && trend[trend.length - 1]
       ? trend[trend.length - 1]!.value - trend[0]!.value
@@ -294,6 +296,20 @@ export function PortfolioPage(): React.JSX.Element {
             onEdit={openEdit}
             onDelete={(holding) => setDeleting(holding)}
           />
+        </section>
+      )}
+
+      {sales.length > 0 && (
+        <section className="sales-section">
+          <div className="section-heading">
+            <div>
+              <span className="eyebrow">Historie</span>
+              <h2>
+                Verkäufe <span className="count-badge">{sales.length}</span>
+              </h2>
+            </div>
+          </div>
+          <SalesTable sales={sales} />
         </section>
       )}
 

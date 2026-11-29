@@ -110,6 +110,52 @@ async function captureScreenshot(window: BrowserWindow): Promise<void> {
           await new Promise((resolve) => setTimeout(resolve, 1800))
         }
       }
+      if (!app.isPackaged && process.env.VALUE_DEMO_ACTION === 'sell-position') {
+        await window.webContents.executeJavaScript(
+          `document.querySelector('.page-actions .button.primary')?.click()`
+        )
+        await new Promise((resolve) => setTimeout(resolve, 600))
+        await window.webContents.executeJavaScript(
+          `document.querySelectorAll('.transaction-toggle .segmented button')[1]?.click()`
+        )
+        await new Promise((resolve) => setTimeout(resolve, 700))
+        await window.webContents.executeJavaScript(`
+          (() => {
+            const select = document.querySelector('#sale-position');
+            if (!select || select.options.length < 2) return;
+            select.value = select.options[1].value;
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+          })()
+        `)
+        await new Promise((resolve) => setTimeout(resolve, 2000))
+      }
+      if (!app.isPackaged && process.env.VALUE_DEMO_ACTION === 'sell-submit') {
+        await window.webContents.executeJavaScript(
+          `document.querySelector('.page-actions .button.primary')?.click()`
+        )
+        await new Promise((resolve) => setTimeout(resolve, 600))
+        await window.webContents.executeJavaScript(
+          `document.querySelectorAll('.transaction-toggle .segmented button')[1]?.click()`
+        )
+        await new Promise((resolve) => setTimeout(resolve, 700))
+        await window.webContents.executeJavaScript(`
+          (() => {
+            const select = document.querySelector('#sale-position');
+            if (!select || select.options.length < 2) return;
+            select.value = select.options[1].value;
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+          })()
+        `)
+        await new Promise((resolve) => setTimeout(resolve, 2000))
+        await window.webContents.executeJavaScript(
+          `document.querySelector('.modal-actions .button.primary')?.click()`
+        )
+        await new Promise((resolve) => setTimeout(resolve, 1500))
+        await window.webContents.executeJavaScript(
+          `document.querySelector('.app-main').scrollTop = 980`
+        )
+        await new Promise((resolve) => setTimeout(resolve, 600))
+      }
       if (!app.isPackaged && process.env.VALUE_DEMO_ACTION === 'add-source') {
         await window.webContents.executeJavaScript(
           `document.querySelector('.sources-card .button.primary')?.click()`

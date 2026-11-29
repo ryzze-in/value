@@ -66,7 +66,8 @@ export function createEmptyData(): AppData {
     createdAt: now,
     updatedAt: now,
     settings: defaultSettings(),
-    holdings: []
+    holdings: [],
+    sales: []
   }
 }
 
