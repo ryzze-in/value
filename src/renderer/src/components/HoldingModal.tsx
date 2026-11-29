@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Coins, Info, Loader2, Save, X } from 'lucide-react'
-import { CATALOG, catalogItem } from '@shared/catalog'
+import { catalogItem, type CatalogItem } from '@shared/catalog'
+import { hasGoldDeReference } from '@shared/retail'
 import {
   CURRENCIES,
   CURRENCY_LABELS,
@@ -10,12 +11,14 @@ import {
   type Currency,
   type Holding,
   type ItemKind,
-  type Metal
+  type Metal,
+  type RetailQuote
 } from '@shared/types'
-import { todayKey } from '@shared/valuation'
+import { eurToCurrency, todayKey } from '@shared/valuation'
 import { useApp } from '../store'
 import { displayMetalPrice } from '../lib/derive'
 import { errorText, formatGrams, formatMoney } from '../lib/format'
+import { CatalogCombobox } from './CatalogCombobox'
 
 function parseNumber(value: string): number {
   let text = value.trim().replace(/\s/g, '')
@@ -46,6 +49,7 @@ function initialForm(holding: Holding | undefined, defaultCurrency: Currency): F
       fineWeight: '',
       purity: '99.99',
       premium: '0',
+      priceMode: 'melt',
       purchaseEnabled: false,
       purchaseDate: todayKey(),
       purchaseTotal: '',
@@ -62,6 +66,9 @@ function initialForm(holding: Holding | undefined, defaultCurrency: Currency): F
     fineWeight: String(holding.fineWeightG),
     purity: purityToPercent(holding.purity),
     premium: String(holding.premiumPct),
+    priceMode:
+      holding.priceMode ??
+      (hasGoldDeReference(holding.catalogId) ? 'ask' : 'melt'),
     purchaseEnabled: Boolean(holding.purchase),
     purchaseDate: holding.purchase?.date ?? todayKey(),
     purchaseTotal: holding.purchase ? String(holding.purchase.total) : '',
@@ -79,6 +86,7 @@ interface FormState {
   fineWeight: string
   purity: string
   premium: string
+  priceMode: 'melt' | 'ask' | 'bid'
   purchaseEnabled: boolean
   purchaseDate: string
   purchaseTotal: string
@@ -101,17 +109,84 @@ export function HoldingModal({
   const updateHolding = useApp((state) => state.updateHolding)
   const pushToast = useApp((state) => state.pushToast)
   const currency = data?.settings.currency ?? 'EUR'
+  const retailEnabled = data?.settings.retailEnabled ?? true
   const [form, setForm] = useState<FormState>(() => initialForm(holding, currency))
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [retailQuote, setRetailQuote] = useState<RetailQuote | undefined>(
+    holding?.catalogId ? market.retail[holding.catalogId] : undefined
+  )
+  const [retailLoading, setRetailLoading] = useState(false)
+  const [retailError, setRetailError] = useState<string | null>(null)
 
   useEffect(() => {
     if (open) {
-      setForm(initialForm(holding, currency))
+      const initial = initialForm(holding, currency)
+      if (!retailEnabled) initial.priceMode = 'melt'
+      setForm(initial)
       setError(null)
       setSaving(false)
+      setRetailQuote(holding?.catalogId ? market.retail[holding.catalogId] : undefined)
+      setRetailError(null)
     }
   }, [open, holding, currency])
+
+  useEffect(() => {
+    if (!open) return
+    const catalogId = form.catalogId
+    if (!catalogId) {
+      setRetailQuote(undefined)
+      setRetailLoading(false)
+      setRetailError(null)
+      return
+    }
+    if (!retailEnabled) {
+      setRetailQuote(undefined)
+      setRetailLoading(false)
+      setRetailError('Händlerpreise sind in den Einstellungen deaktiviert.')
+      return
+    }
+    const cached = market.retail[catalogId]
+    if (cached) {
+      setRetailQuote(cached)
+      setRetailLoading(false)
+      setRetailError(null)
+      return
+    }
+    if (!hasGoldDeReference(catalogId)) {
+      setRetailQuote(undefined)
+      setRetailLoading(false)
+      setRetailError(null)
+      return
+    }
+    let cancelled = false
+    setRetailLoading(true)
+    setRetailError(null)
+    void window.api.retail
+      .quotes({ catalogIds: [catalogId] })
+      .then((result) => {
+        if (cancelled) return
+        const quote = result.quotes[catalogId]
+        setRetailQuote(quote)
+        if (!quote) {
+          setRetailError(
+            result.warnings[0]?.message ?? 'Für diesen Artikel ist derzeit kein Händlerpreis verfügbar.'
+          )
+        }
+      })
+      .catch((quoteError) => {
+        if (!cancelled) {
+          setRetailQuote(undefined)
+          setRetailError(errorText(quoteError))
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setRetailLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [open, form.catalogId, market.retail, retailEnabled])
 
   useEffect(() => {
     if (!open) return
@@ -122,23 +197,36 @@ export function HoldingModal({
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
 
-  const catalogOptions = useMemo(
-    () => CATALOG.filter((entry) => entry.metal === form.metal),
-    [form.metal]
-  )
-
   const selectedCatalog = catalogItem(form.catalogId)
   const price = displayMetalPrice(market.quotes[form.metal], currency, market.fx)
   const quantity = parseNumber(form.quantity)
   const fineWeight = parseNumber(form.fineWeight)
   const premium = parseNumber(form.premium)
-  const previewValue =
+  const retailUnit =
+    form.priceMode === 'ask'
+      ? retailQuote?.ask
+      : form.priceMode === 'bid'
+        ? retailQuote?.bid
+        : undefined
+  const retailDisplay =
+    retailUnit !== undefined
+      ? eurToCurrency(retailUnit, currency, todayKey(), market.fx)
+      : undefined
+  const meltPreview =
     price && Number.isFinite(quantity) && Number.isFinite(fineWeight) && Number.isFinite(premium)
       ? quantity *
         (fineWeight / TROY_OUNCE_GRAMS) *
         price.perOz *
         (1 + premium / 100)
       : undefined
+  const previewValue =
+    form.priceMode !== 'melt' && retailDisplay !== undefined && Number.isFinite(quantity)
+      ? quantity * retailDisplay
+      : meltPreview
+
+  function displayRetail(value: number): number | undefined {
+    return eurToCurrency(value, currency, todayKey(), market.fx)
+  }
 
   if (!open) return null
 
@@ -146,13 +234,16 @@ export function HoldingModal({
     setForm((current) => ({ ...current, [key]: value }))
   }
 
-  function selectCatalog(id: string): void {
-    if (!id) {
-      update('catalogId', '')
+  function selectCatalog(entry: CatalogItem | undefined): void {
+    if (!entry) {
+      setForm((current) => ({ ...current, catalogId: '', priceMode: 'melt' }))
+      setRetailQuote(undefined)
+      setRetailError(null)
       return
     }
-    const entry = catalogItem(id)
-    if (!entry) return
+    const retailAvailable = hasGoldDeReference(entry.id)
+    setRetailQuote(market.retail[entry.id])
+    setRetailError(null)
     setForm((current) => ({
       ...current,
       catalogId: entry.id,
@@ -160,7 +251,8 @@ export function HoldingModal({
       kind: entry.kind,
       name: entry.name,
       fineWeight: String(entry.fineWeightG),
-      purity: purityToPercent(entry.purity)
+      purity: purityToPercent(entry.purity),
+      priceMode: retailAvailable && retailEnabled ? 'ask' : 'melt'
     }))
   }
 
@@ -227,6 +319,7 @@ export function HoldingModal({
       fineWeightG: fineWeight,
       purity,
       premiumPct: premium,
+      priceMode: form.priceMode,
       ...(purchase ? { purchase } : {}),
       ...(form.note.trim() ? { note: form.note.trim() } : {}),
       addedAt:
@@ -279,32 +372,17 @@ export function HoldingModal({
           <div className="form-section-title">Artikel</div>
           <div className="form-grid">
             <div className="field span-2">
-              <label htmlFor="holding-catalog">Münze oder Barren</label>
-              <select
-                id="holding-catalog"
+              <label>Münze oder Barren suchen</label>
+              <CatalogCombobox
                 value={form.catalogId}
-                onChange={(event) => selectCatalog(event.target.value)}
-              >
-                <option value="">Eigene Position / freie Eingabe</option>
-                <optgroup label="Münzen">
-                  {catalogOptions
-                    .filter((entry) => entry.kind === 'coin')
-                    .map((entry) => (
-                      <option key={entry.id} value={entry.id}>
-                        {entry.name} · {formatGrams(entry.fineWeightG)} fein
-                      </option>
-                    ))}
-                </optgroup>
-                <optgroup label="Barren">
-                  {catalogOptions
-                    .filter((entry) => entry.kind === 'bar')
-                    .map((entry) => (
-                      <option key={entry.id} value={entry.id}>
-                        {entry.name} · {formatGrams(entry.fineWeightG)} fein
-                      </option>
-                    ))}
-                </optgroup>
-              </select>
+                retail={market.retail}
+                retailEnabled={retailEnabled}
+                onSelect={selectCatalog}
+              />
+              <span className="field-hint">
+                Autovervollständigung für Münzen und Barren – oder unten eine freie Bezeichnung
+                eingeben.
+              </span>
             </div>
 
             <div className="field">
@@ -383,10 +461,60 @@ export function HoldingModal({
                 id="holding-premium"
                 inputMode="decimal"
                 value={form.premium}
+                disabled={form.priceMode !== 'melt'}
                 onChange={(event) => update('premium', event.target.value)}
                 placeholder="0"
               />
-              <span className="field-hint">Für Sammler- oder Händleraufschlag über dem Metallwert.</span>
+              <span className="field-hint">
+                {form.priceMode === 'melt'
+                  ? 'Für Sammler- oder Händleraufschlag über dem Metallwert.'
+                  : 'Wird bei Händlerpreis-Bewertung nicht verwendet.'}
+              </span>
+            </div>
+
+            <div className="field span-2">
+              <label htmlFor="holding-price-mode">Bewertung dieser Position</label>
+              <select
+                id="holding-price-mode"
+                value={form.priceMode}
+                onChange={(event) =>
+                  update('priceMode', event.target.value as FormState['priceMode'])
+                }
+              >
+                <option value="melt">Metallwert (Spotpreis + Aufschlag)</option>
+                <option value="ask" disabled={!retailEnabled || !hasGoldDeReference(form.catalogId)}>
+                  Händlerverkaufspreis (GOLD.DE)
+                </option>
+                <option
+                  value="bid"
+                  disabled={
+                    !retailEnabled ||
+                    !hasGoldDeReference(form.catalogId) ||
+                    retailQuote?.bid === undefined
+                  }
+                >
+                  Händlerankaufspreis (GOLD.DE)
+                </option>
+              </select>
+              <span className="field-hint">
+                {retailLoading ? (
+                  <span className="price-loading">
+                    <Loader2 size={12} className="spin" /> Händlerpreis wird geladen …
+                  </span>
+                ) : retailQuote ? (
+                  <>
+                    GOLD.DE: Verkauf {formatMoney(displayRetail(retailQuote.ask), currency)}
+                    {retailQuote.bid !== undefined
+                      ? ` · Ankauf ${formatMoney(displayRetail(retailQuote.bid), currency)}`
+                      : ' · kein Ankaufspreis verfügbar'}
+                    {retailQuote.date ? ` · ${retailQuote.date.split('-').reverse().join('.')}` : ''}
+                  </>
+                ) : form.catalogId && hasGoldDeReference(form.catalogId) ? (
+                  retailError ?? 'Kein Händlerpreis verfügbar – es wird der Metallwert verwendet.'
+                ) : (
+                  'Für freie Positionen steht nur der Metallwert zur Verfügung.'
+                )}
+              </span>
             </div>
           </div>
         </div>
@@ -397,12 +525,24 @@ export function HoldingModal({
             <strong>{formatGrams(totalFine)}</strong>
           </div>
           <div>
-            <span>Aktueller Metallwert</span>
+            <span>
+              {form.priceMode === 'melt' || retailDisplay === undefined
+                ? 'Aktueller Metallwert'
+                : form.priceMode === 'bid'
+                  ? 'Händlerankaufswert'
+                  : 'Händlerverkaufswert'}
+            </span>
             <strong>{formatMoney(previewValue, currency)}</strong>
           </div>
           <div className="preview-note">
             <Info size={13} />
-            <span>Kurse inkl. gewähltem Aufschlag</span>
+            <span>
+              {form.priceMode === 'melt'
+                ? 'Kurse inkl. gewähltem Aufschlag'
+                : retailDisplay === undefined
+                  ? 'Händlerpreis nicht verfügbar – Metallwert'
+                  : 'Aktueller GOLD.DE-Händlerpreis'}
+            </span>
           </div>
         </div>
 

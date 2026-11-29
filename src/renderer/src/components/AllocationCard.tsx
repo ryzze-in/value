@@ -51,7 +51,7 @@ export function AllocationCard({ summary }: { summary: PortfolioSummary }): Reac
                 </PieChart>
               </ResponsiveContainer>
               <div className="donut-center">
-                <span>Metallwert</span>
+                <span>Portfoliowert</span>
                 <strong>{formatMoney(summary.currentValue, summary.quoteCurrency)}</strong>
               </div>
             </>

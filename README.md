@@ -3,10 +3,10 @@
 **Privates Edelmetall-Portfolio für den Desktop – verschlüsselt, lokal, plattformübergreifend.**
 
 value verwaltet Münzen und Barren aus Gold, Silber und Platin, berechnet den aktuellen
-Metallwert aus Online-Kursen und zeigt – bei hinterlegten Kaufdaten – Einstand, Gewinn und
-Wertverlauf. Alle Portfoliodaten liegen in einer einzelnen, passwortgeschützten Datei, die
-sich über OneDrive, Dropbox, pCloud oder einen beliebigen anderen Dateidienst synchronisieren
-lässt.
+Metall- oder Händlerwert aus Online-Kursen und zeigt – bei hinterlegten Kaufdaten – Einstand,
+Gewinn und Wertverlauf. Alle Portfoliodaten liegen in einer einzelnen, passwortgeschützten
+Datei, die sich über OneDrive, Dropbox, pCloud oder einen beliebigen anderen Dateidienst
+synchronisieren lässt.
 
 ![Portfolio-Übersicht](docs/screenshots/dashboard.png)
 
@@ -14,14 +14,22 @@ lässt.
 | --- | --- |
 | ![Wertverlauf](docs/screenshots/history.png) | ![Einstellungen](docs/screenshots/settings.png) |
 
-| Anmeldung | Position erfassen |
+| Anmeldung | Autovervollständigung |
 | --- | --- |
-| ![Willkommen](docs/screenshots/welcome.png) | ![Position erfassen](docs/screenshots/holding.png) |
+| ![Willkommen](docs/screenshots/welcome.png) | ![Autovervollständigung](docs/screenshots/autocomplete.png) |
+
+| Position mit Händlerpreis |
+| --- |
+| ![Position erfassen](docs/screenshots/holding.png) |
 
 ## Funktionen
 
-- **Bestand erfassen:** typische Münzen und Barren (Krügerrand, Maple Leaf, Eagle,
-  Philharmoniker, Britannia, Panda, Sovereign, Vreneli u. a.) sowie freie Positionen.
+- **Bestand erfassen:** typische Münzen und Barren (Krügerrand, Maple Leaf, Arche Noah,
+  Philharmoniker, Britannia, Panda, Sovereign, Vreneli u. a.) sowie freie Positionen –
+  mit **Autovervollständigung** für Münz- und Barrentypen.
+- **Händlerpreise pro Typ:** aktuelle Verkaufs- und Ankaufspreise von GOLD.DE für die
+  Katalogartikel (z. B. Maple Leaf, Arche Noah) – automatisch für Katalogpositionen,
+  pro Position auf Metallwert oder Ankaufspreis umstellbar.
 - **Feingewicht & Aufschlag:** Bewertung nach Feingewicht; Sammler-/Händleraufschlag pro
   Position optional.
 - **Aktueller Wert:** Spotpreise für Gold, Silber und Platin, umgerechnet in EUR, USD, CHF
@@ -42,6 +50,7 @@ lässt.
 | Quelle | Zweck | Schlüssel | Standard |
 | --- | --- | --- | --- |
 | Yahoo Finance | Tageshistorie + Kurse (GC=F, SI=F, PL=F) | nein | aktiv |
+| GOLD.DE | Händler-Verkaufs-/Ankaufspreise je Münz-/Barrentyp | nein | aktiv |
 | Gold-API.com | aktuelle Spotpreise XAU/XAG/XPT | nein | aktiv (Fallback) |
 | Goldprice.org | aktuelle Spotpreise Gold/Silber | nein | aktiv (Fallback) |
 | Stooq (CSV) | Tageshistorie | nein | inaktiv (Bot-Schutz) |
@@ -51,6 +60,7 @@ Ausführliche Bewertung, Parser-Details und rechtliche Hinweise:
 [docs/datenquellen.md](docs/datenquellen.md).
 
 > Kurse sind indikativ, keine Anlageberatung. Yahoo-Futures können vom Spotpreis abweichen.
+> GOLD.DE-Händlerpreise sind Preisvergleichsangaben und können sich ändern.
 > LBMA-Benchmarks sind lizenzpflichtig und nicht enthalten.
 
 ## Installation (Entwicklung)
@@ -84,8 +94,8 @@ npm run dist
 
 erzeugt unter `release/`:
 
-- `value-0.1.0-setup.exe` – Installer
-- `value-0.1.0-portable.exe` – portable Anwendung
+- `value-0.2.0-setup.exe` – Installer
+- `value-0.2.0-portable.exe` – portable Anwendung
 
 Die Builds sind nicht code-signiert; Windows SmartScreen kann daher warnen.
 Falls `electron-builder` den Electron-Download nicht abschließen kann, lässt sich die
@@ -100,10 +110,13 @@ npx electron-builder --win --config.electronDist=node_modules/electron/dist
 1. **Neues Portfolio** anlegen und einen Speicherort wählen. Für Synchronisation empfiehlt
    sich ein Ordner in OneDrive/Dropbox/pCloud.
 2. Ein **Passwort** vergeben. Es schützt die Datei und kann nicht wiederhergestellt werden.
-3. **Position hinzufügen:** Münze/Barren aus dem Katalog wählen oder eigene Werte eingeben,
-   Anzahl und Feingewicht prüfen.
-4. Optional **Kaufdaten** aktivieren: Datum, Gesamtpreis und Währung.
-5. Fertig – Dashboard, Preiskarten und Wertverlauf aktualisieren sich automatisch.
+3. **Position hinzufügen:** Münze/Barren über die Autovervollständigung suchen oder eigene
+   Werte eingeben, Anzahl und Feingewicht prüfen. Bei Katalogartikeln wird der aktuelle
+   GOLD.DE-Händlerpreis geladen.
+4. **Bewertung wählen:** Metallwert (Spot + Aufschlag), Händlerverkaufs- oder
+   Händlerankaufspreis.
+5. Optional **Kaufdaten** aktivieren: Datum, Gesamtpreis und Währung.
+6. Fertig – Dashboard, Preiskarten und Wertverlauf aktualisieren sich automatisch.
 
 Zum Ausprobieren lässt sich im leeren Portfolio ein **Beispielportfolio** laden.
 
@@ -187,6 +200,7 @@ src/
   preload/     contextBridge-API für den Renderer
   shared/      Domänenlogik (auch von Tests genutzt)
     catalog.ts Münz-/Barrenkatalog
+    retail.ts  GOLD.DE-Zuordnung und HTML-Parser für Händlerpreise
     valuation.ts Bewertung, Zusammenfassung, Verlauf
     schema.ts  Zod-Validierung der Portfoliodatei
     sources/   Adapter und Parser
@@ -204,13 +218,15 @@ npm test
 ```
 
 Abgedeckt: Vault-Roundtrip, falsches Passwort, Passwortwechsel, Backup, Parsergenauigkeit
-(Yahoo, Gold-API, Goldprice, Stooq, generische JSON-/CSV-Quellen), Währungsumrechnung,
-Bewertung, Tagesveränderung, Verlauf und Schema-Validierung.
+(Yahoo, Gold-API, Goldprice, Stooq, GOLD.DE-Händlerpreise, generische JSON-/CSV-Quellen),
+Währungsumrechnung, Bewertung, Tagesveränderung, Verlauf und Schema-Validierung.
 
 ## Bekannte Grenzen / Roadmap
 
 - Standardhistorie nutzt COMEX-Futures (Yahoo) als Näherung; Spot-Historie über eine
   lizenzierte Quelle wäre genauer.
+- Händlerpreise werden aktuell von GOLD.DE geladen; die historische Entwicklung nutzt
+  das aktuelle Aufgeld als Näherung, da keine freie Händlerpreis-Historie verfügbar ist.
 - Edelmetall-Steuern, Gebühren, Splits und Teilverkäufe sind noch nicht modelliert.
 - Noch keine Import-/Export-Funktion (CSV/PDF) und keine Mehrwährungsposition pro Kauf
   jenseits der vier unterstützten Währungen.
@@ -219,5 +235,5 @@ Bewertung, Tagesveränderung, Verlauf und Schema-Validierung.
 
 ## Lizenz / Status
 
-Privates Projekt unter `ryzze-in/value`. Version 0.1.0. Nutzung auf eigene Verantwortung;
+Privates Projekt unter `ryzze-in/value`. Version 0.2.0. Nutzung auf eigene Verantwortung;
 Datenquellen unterliegen den Bedingungen der jeweiligen Anbieter.

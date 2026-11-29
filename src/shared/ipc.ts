@@ -40,6 +40,9 @@ export interface ValueApi {
     history: (args: HistoryRequestArgs) => Promise<import('./types').HistoryResult>
     fx: (args: FxRequestArgs) => Promise<import('./types').FxResult>
   }
+  retail: {
+    quotes: (args: import('./types').RetailRequestArgs) => Promise<import('./types').RetailResult>
+  }
   sources: {
     test: (args: SourceTestArgs) => Promise<SourceTestResult>
   }

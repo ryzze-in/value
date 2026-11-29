@@ -23,7 +23,8 @@ export function deriveSummary(data: AppData, market: MarketState): PortfolioSumm
     prices: market.history,
     fx: market.fx,
     displayCurrency: data.settings.currency,
-    date: todayKey()
+    date: todayKey(),
+    retail: data.settings.retailEnabled ? market.retail : {}
   })
 }
 
@@ -37,7 +38,8 @@ export function deriveValuations(data: AppData, market: MarketState): HoldingVal
         data.settings.currency,
         market.history,
         market.fx,
-        market.quotes
+        market.quotes,
+        data.settings.retailEnabled ? market.retail : {}
       )
     )
     .sort((a, b) => (b.value ?? 0) - (a.value ?? 0))
@@ -78,6 +80,7 @@ export function deriveHistory(
     from,
     to,
     quotes: market.quotes,
+    retail: data.settings.retailEnabled ? market.retail : {},
     includeInvested: true
   })
 }

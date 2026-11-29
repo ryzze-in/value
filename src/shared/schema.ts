@@ -50,6 +50,7 @@ export const HoldingSchema = z.object({
   fineWeightG: z.number().finite().positive(),
   purity: z.number().finite().gt(0).max(1),
   premiumPct: z.number().finite().min(-100).max(1000),
+  priceMode: z.enum(['melt', 'ask', 'bid']).optional(),
   purchase: PurchaseSchema.optional(),
   note: z.string().max(2000).optional(),
   addedAt: isoDateTime
@@ -59,6 +60,7 @@ export const SettingsSchema = z.object({
   currency: currencySchema,
   theme: z.enum(THEMES),
   refreshMinutes: z.number().int().min(0).max(1440),
+  retailEnabled: z.boolean().default(true),
   sources: z.array(SourceConfigSchema).max(50)
 })
 

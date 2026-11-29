@@ -414,6 +414,137 @@ code {
   line-height: 1.4;
 }
 
+.price-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--gold);
+}
+
+/* ---------- Catalog autocomplete ---------- */
+
+.catalog-combobox {
+  position: relative;
+}
+
+.catalog-input-wrap {
+  position: relative;
+}
+
+.catalog-input-wrap input {
+  padding-left: 36px;
+  padding-right: 38px;
+}
+
+.catalog-search-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-faint);
+  pointer-events: none;
+}
+
+.catalog-clear {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-faint);
+}
+
+.catalog-clear:hover {
+  color: var(--text);
+  background: var(--surface-hover);
+}
+
+.catalog-dropdown {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  max-height: 318px;
+  overflow-y: auto;
+  padding: 5px;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow);
+}
+
+.catalog-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 9px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.catalog-option:hover,
+.catalog-option.active {
+  background: var(--surface-hover);
+}
+
+.catalog-option-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.catalog-option-main strong {
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.catalog-option-main span {
+  color: var(--text-faint);
+  font-size: 10px;
+}
+
+.catalog-option-price {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+  color: var(--gold);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.catalog-option-price small {
+  color: var(--text-faint);
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.catalog-empty {
+  padding: 14px 12px;
+  color: var(--text-faint);
+  font-size: 11.5px;
+  text-align: center;
+}
+
 .input-with-action {
   position: relative;
 }
@@ -2049,7 +2180,7 @@ code {
 .holdings-head,
 .holding-row {
   display: grid;
-  grid-template-columns: minmax(230px, 1.6fr) 76px 112px 136px 142px 64px;
+  grid-template-columns: minmax(220px, 1.6fr) 72px 106px 160px 136px 62px;
   align-items: center;
   gap: 12px;
   padding: 0 18px;
@@ -2151,6 +2282,54 @@ code {
   color: var(--text-faint);
   font-size: 9.5px;
   font-weight: 450;
+}
+
+.mini-note.retail-note {
+  color: var(--gold);
+  opacity: 0.85;
+  white-space: nowrap;
+  font-size: 9px;
+}
+
+.retail-setting {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 12px 13px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-soft);
+}
+
+.retail-setting .grow {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.retail-setting strong {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.retail-setting .grow span {
+  color: var(--text-faint);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
+.retail-setting .switch {
+  margin-top: 2px;
+}
+
+.settings-icon.small-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  margin-top: 1px;
 }
 
 .holding-actions {
@@ -2364,6 +2543,13 @@ code {
   border-top: 1px solid var(--border);
   color: var(--text-faint);
   font-size: 9.5px;
+}
+
+.chart-retail-note {
+  padding-top: 7px;
+  color: var(--text-faint);
+  font-size: 9.5px;
+  line-height: 1.5;
 }
 
 .chart-insufficient {
@@ -3204,7 +3390,7 @@ code {
 
   .holdings-head,
   .holding-row {
-    grid-template-columns: minmax(200px, 1.5fr) 66px 100px 124px 130px 60px;
+    grid-template-columns: minmax(200px, 1.5fr) 66px 100px 150px 124px 60px;
     gap: 9px;
     padding: 0 14px;
   }

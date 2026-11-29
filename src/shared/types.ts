@@ -85,6 +85,8 @@ export interface Holding {
   purity: number
   /** Optional collector/dealer premium in percent, applied on top of melt value. */
   premiumPct: number
+  /** How the current position value is derived. Defaults to melt value. */
+  priceMode?: 'melt' | 'ask' | 'bid'
   purchase?: PurchaseInfo
   note?: string
   /** ISO datetime; used as start of the value history when no purchase date exists. */
@@ -96,6 +98,8 @@ export interface Settings {
   theme: Theme
   /** Auto-refresh interval in minutes; 0 disables auto-refresh. */
   refreshMinutes: number
+  /** Load retail sale/buyback prices for catalog items from GOLD.DE. */
+  retailEnabled: boolean
   sources: SourceConfig[]
 }
 
@@ -144,6 +148,7 @@ export interface FxSeries {
 export interface FetchWarning {
   sourceId?: string
   metal?: Metal
+  catalogId?: string
   message: string
 }
 
@@ -159,6 +164,28 @@ export interface HistoryResult {
 
 export interface FxResult {
   series: Partial<Record<Currency, FxSeries>>
+  warnings: FetchWarning[]
+}
+
+export interface RetailQuote {
+  catalogId: string
+  /** Best dealer sale price (what the dealer charges), EUR per unit. */
+  ask: number
+  /** Best dealer buyback price, EUR per unit. */
+  bid?: number
+  currency: 'EUR'
+  date?: string
+  sourceName: string
+  url: string
+  fetchedAt: string
+}
+
+export interface RetailRequestArgs {
+  catalogIds: string[]
+}
+
+export interface RetailResult {
+  quotes: Record<string, RetailQuote>
   warnings: FetchWarning[]
 }
 

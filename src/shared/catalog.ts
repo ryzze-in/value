@@ -54,6 +54,34 @@ const goldCoins: CatalogItem[] = [
     keywords: ['südafrika', 'south africa']
   },
   {
+    id: 'gold-arche-noah-1oz',
+    name: 'Arche Noah 1 oz',
+    metal: 'gold',
+    kind: 'coin',
+    fineWeightG: oz(1),
+    purity: 0.9999,
+    keywords: ['armenien', 'armenia', 'noah'],
+    popular: true
+  },
+  {
+    id: 'gold-arche-noah-12oz',
+    name: 'Arche Noah 1/2 oz',
+    metal: 'gold',
+    kind: 'coin',
+    fineWeightG: oz(0.5),
+    purity: 0.9999,
+    keywords: ['armenien', 'armenia', 'noah']
+  },
+  {
+    id: 'gold-arche-noah-14oz',
+    name: 'Arche Noah 1/4 oz',
+    metal: 'gold',
+    kind: 'coin',
+    fineWeightG: oz(0.25),
+    purity: 0.9999,
+    keywords: ['armenien', 'armenia', 'noah']
+  },
+  {
     id: 'gold-maple-1oz',
     name: 'Maple Leaf 1 oz',
     metal: 'gold',
@@ -261,7 +289,7 @@ const goldCoins: CatalogItem[] = [
     name: 'Dukat (Österreich)',
     metal: 'gold',
     kind: 'coin',
-    fineWeightG: round4(3.4909),
+    fineWeightG: round4(3.442),
     purity: 0.986,
     keywords: ['österreich', 'austria', 'dukat']
   },
@@ -343,6 +371,61 @@ const silverCoins: CatalogItem[] = [
     purity: 0.9999,
     keywords: ['kanada', 'canada'],
     popular: true
+  },
+  {
+    id: 'silver-arche-noah-1oz',
+    name: 'Arche Noah 1 oz',
+    metal: 'silver',
+    kind: 'coin',
+    fineWeightG: oz(1),
+    purity: 0.999,
+    keywords: ['armenien', 'armenia', 'noah'],
+    popular: true
+  },
+  {
+    id: 'silver-arche-noah-12oz',
+    name: 'Arche Noah 1/2 oz',
+    metal: 'silver',
+    kind: 'coin',
+    fineWeightG: oz(0.5),
+    purity: 0.999,
+    keywords: ['armenien', 'armenia', 'noah']
+  },
+  {
+    id: 'silver-arche-noah-14oz',
+    name: 'Arche Noah 1/4 oz',
+    metal: 'silver',
+    kind: 'coin',
+    fineWeightG: oz(0.25),
+    purity: 0.999,
+    keywords: ['armenien', 'armenia', 'noah']
+  },
+  {
+    id: 'silver-arche-noah-5oz',
+    name: 'Arche Noah 5 oz',
+    metal: 'silver',
+    kind: 'coin',
+    fineWeightG: oz(5),
+    purity: 0.999,
+    keywords: ['armenien', 'armenia', 'noah']
+  },
+  {
+    id: 'silver-arche-noah-10oz',
+    name: 'Arche Noah 10 oz',
+    metal: 'silver',
+    kind: 'coin',
+    fineWeightG: oz(10),
+    purity: 0.999,
+    keywords: ['armenien', 'armenia', 'noah']
+  },
+  {
+    id: 'silver-arche-noah-1kg',
+    name: 'Arche Noah 1 kg',
+    metal: 'silver',
+    kind: 'coin',
+    fineWeightG: 1000,
+    purity: 0.999,
+    keywords: ['armenien', 'armenia', 'noah']
   },
   {
     id: 'silver-eagle-1oz',

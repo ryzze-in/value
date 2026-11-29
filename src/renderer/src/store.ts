@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { createEmptyData, createSampleData, defaultSettings } from '@shared/defaults'
-import { METALS, type AppData, type Currency, type FetchWarning, type Holding, type Metal, type PriceQuote, type Settings, type SourceConfig, type VaultInfo } from '@shared/types'
+import { METALS, type AppData, type Currency, type FetchWarning, type Holding, type Metal, type PriceQuote, type RetailQuote, type Settings, type SourceConfig, type VaultInfo } from '@shared/types'
 import {
   activityStartDate,
   addDaysKey,
@@ -26,6 +26,7 @@ export interface MarketState {
   history: PriceSeriesMap
   historySources: Partial<Record<Metal, { id: string; name: string }>>
   fx: FxSeriesMap
+  retail: Record<string, RetailQuote>
   warnings: FetchWarning[]
   fetchedAt: string | null
   loading: boolean
@@ -61,7 +62,7 @@ interface AppStore {
   updateHolding: (holding: Holding) => void
   deleteHolding: (id: string) => void
   loadSample: () => void
-  updateSettings: (patch: Partial<Pick<Settings, 'currency' | 'theme' | 'refreshMinutes'>>) => void
+  updateSettings: (patch: Partial<Pick<Settings, 'currency' | 'theme' | 'refreshMinutes' | 'retailEnabled'>>) => void
   setSources: (sources: SourceConfig[]) => void
   addSource: (source: SourceConfig) => void
   updateSource: (id: string, patch: Partial<SourceConfig>) => void
@@ -77,6 +78,7 @@ function emptyMarket(): MarketState {
     history: {},
     historySources: {},
     fx: {},
+    retail: {},
     warnings: [],
     fetchedAt: null,
     loading: false,
@@ -229,18 +231,29 @@ export const useApp = create<AppStore>((set, get) => ({
     const today = todayKey()
     const start = activityStartDate(data.holdings) ?? addDaysKey(today, -365)
     const from = addDaysKey(start, -14)
+    const retailIds = data.settings.retailEnabled
+      ? [
+          ...new Set(
+            data.holdings
+              .filter((holding) => holding.priceMode !== 'melt')
+              .map((holding) => holding.catalogId)
+              .filter((id): id is string => Boolean(id))
+          )
+        ]
+      : []
     const currencies = [
       ...new Set<Currency>([
         data.settings.currency,
         ...data.holdings
           .map((holding) => holding.purchase?.currency)
-          .filter((currency): currency is Currency => Boolean(currency))
+          .filter((currency): currency is Currency => Boolean(currency)),
+        ...(retailIds.length > 0 ? (['EUR'] as Currency[]) : [])
       ])
     ]
     const fxCurrencies = currencies.filter((currency) => currency !== 'USD')
 
     try {
-      const [quotesResult, fxResult, historyResults] = await Promise.all([
+      const [quotesResult, fxResult, historyResults, retailResult] = await Promise.all([
         window.api.market.quotes({ metals: [...METALS], sources: data.settings.sources }),
         fxCurrencies.length > 0
           ? window.api.market.fx({ currencies: fxCurrencies, from, to: today })
@@ -254,12 +267,19 @@ export const useApp = create<AppStore>((set, get) => ({
               sources: data.settings.sources
             })
           )
-        )
+        ),
+        retailIds.length > 0
+          ? window.api.retail.quotes({ catalogIds: retailIds })
+          : Promise.resolve({ quotes: {}, warnings: [] as FetchWarning[] })
       ])
 
       const history: PriceSeriesMap = {}
       const historySources: MarketState['historySources'] = {}
-      const warnings: FetchWarning[] = [...quotesResult.warnings, ...fxResult.warnings]
+      const warnings: FetchWarning[] = [
+        ...quotesResult.warnings,
+        ...fxResult.warnings,
+        ...retailResult.warnings
+      ]
       for (const result of historyResults) {
         warnings.push(...result.warnings)
         if (result.series) {
@@ -305,7 +325,7 @@ export const useApp = create<AppStore>((set, get) => ({
 
       const seen = new Set<string>()
       const uniqueWarnings = warnings.filter((warning) => {
-        const key = `${warning.sourceId ?? ''}|${warning.metal ?? ''}|${warning.message}`
+        const key = `${warning.sourceId ?? ''}|${warning.metal ?? ''}|${warning.catalogId ?? ''}|${warning.message}`
         if (seen.has(key)) return false
         seen.add(key)
         return true
@@ -317,6 +337,7 @@ export const useApp = create<AppStore>((set, get) => ({
           history,
           historySources,
           fx,
+          retail: retailResult.quotes,
           warnings: uniqueWarnings.slice(0, 30),
           fetchedAt: new Date().toISOString(),
           loading: false,
@@ -415,7 +436,7 @@ export const useApp = create<AppStore>((set, get) => ({
   updateSettings(patch) {
     commit((data) => ({ ...data, settings: { ...data.settings, ...patch } }))
     if (patch.theme) applyTheme(patch.theme)
-    if (patch.currency) void get().refreshMarket()
+    if (patch.currency || patch.retailEnabled !== undefined) void get().refreshMarket()
   },
 
   setSources(sources) {

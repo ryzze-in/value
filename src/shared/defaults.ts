@@ -51,6 +51,7 @@ export function defaultSettings(): Settings {
     currency: 'EUR',
     theme: 'dark',
     refreshMinutes: 15,
+    retailEnabled: true,
     sources: DEFAULT_SOURCES.map((source) => ({
       ...source,
       options: { ...source.options }
@@ -86,6 +87,7 @@ function holdingFromCatalog(
     fineWeightG: entry.fineWeightG,
     purity: entry.purity,
     premiumPct: 0,
+    priceMode: 'ask',
     addedAt: purchase?.date ? `${purchase.date}T12:00:00.000Z` : new Date().toISOString(),
     purchase: purchase
       ? { date: purchase.date, total: purchase.total, currency: 'EUR' }

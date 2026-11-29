@@ -81,6 +81,35 @@ async function captureScreenshot(window: BrowserWindow): Promise<void> {
         )
         await new Promise((resolve) => setTimeout(resolve, 900))
       }
+      if (
+        !app.isPackaged &&
+        (process.env.VALUE_DEMO_ACTION === 'add-holding-catalog' ||
+          process.env.VALUE_DEMO_ACTION === 'add-holding-search')
+      ) {
+        await window.webContents.executeJavaScript(
+          `document.querySelector('.page-actions .button.primary')?.click()`
+        )
+        await new Promise((resolve) => setTimeout(resolve, 700))
+        await window.webContents.executeJavaScript(`
+          (() => {
+            const input = document.querySelector('.catalog-input-wrap input');
+            if (!input) return;
+            input.focus();
+            const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+            setter.call(input, 'Maple Leaf');
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+          })()
+        `)
+        await new Promise((resolve) => setTimeout(resolve, 500))
+        if (process.env.VALUE_DEMO_ACTION === 'add-holding-catalog') {
+          await window.webContents.executeJavaScript(
+            `document.querySelector('.catalog-option')?.click()`
+          )
+          await new Promise((resolve) => setTimeout(resolve, 1800))
+        } else {
+          await new Promise((resolve) => setTimeout(resolve, 1800))
+        }
+      }
       if (!app.isPackaged && process.env.VALUE_DEMO_ACTION === 'add-source') {
         await window.webContents.executeJavaScript(
           `document.querySelector('.sources-card .button.primary')?.click()`
@@ -92,6 +121,12 @@ async function captureScreenshot(window: BrowserWindow): Promise<void> {
           `document.documentElement.dataset.theme = ${JSON.stringify(process.env.VALUE_DEMO_THEME)}`
         )
         await new Promise((resolve) => setTimeout(resolve, 300))
+      }
+      if (!app.isPackaged && process.env.VALUE_DEMO_SCROLL === 'holdings') {
+        await window.webContents.executeJavaScript(
+          `document.querySelector('.app-main').scrollTop = 760`
+        )
+        await new Promise((resolve) => setTimeout(resolve, 500))
       }
       const image = await window.webContents.capturePage()
       await mkdir(dirname(target), { recursive: true }).catch(() => undefined)

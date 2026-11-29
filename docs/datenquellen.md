@@ -18,6 +18,7 @@ Wechselkurse für die Umrechnung in EUR/CHF/GBP.
 | --- | --- | --- | --- | --- |
 | **Yahoo Finance Chart API** | Futures GC=F, SI=F, PL=F | kostenlos, kein Key | täglich, bis ~2000 | **Standardquelle**. Inoffiziell, Rate-Limits/ToS beachten. Futures können vom Spot abweichen. |
 | **Gold-API.com** | Spot XAU/XAG/XPT | kostenlos, kein Key | nein | **Fallback für aktuelle Kurse**. Sehr einfache JSON-Antwort. |
+| **GOLD.DE** | Händler-Verkauf/Ankauf je Münz-/Barrentyp | kostenlos, kein Key | nein (Produktpreise) | **Händlerpreisquelle**. HTML-Preisvergleich; pro Stückelung abrufbar. |
 | **Goldprice.org** | Spot XAU/XAG | kostenlos, kein Key | nein | **Fallback für Gold/Silber**. Benötigt Browser-User-Agent und Referer. |
 | **Stooq CSV** | XAUUSD/XAGUSD/XPTUSD | kostenlos, kein Key | täglich, lang | Parser vorhanden, standardmäßig **deaktiviert**: Cloudflare-Challenge blockte Abrufe am 29.11.2026. |
 | **LBMA / ICE IBA** | London Benchmarks | **lizenzpflichtig** | ja | Nicht integriert. Ohne Lizenz keine Nutzung/Weitergabe der Benchmarkdaten. |
@@ -150,7 +151,52 @@ Konfigurierbar: `delimiter`, `hasHeader`, `dateColumn`, `valueColumn`, `dateForm
 `unit`, `metals`, `headers`. Spalten können per Name oder 0-basiertem Index angegeben
 werden. Zahlen mit deutschem oder englischem Dezimaltrennzeichen werden erkannt.
 
-### 7. Frankfurter / ECB (`fest integriert`)
+### 7. GOLD.DE Händlerpreise (`goldde-retail`)
+
+GOLD.DE stellt für jede Produktseite einen Preisvergleich auf. Die Seite wird mit dem
+Parameter `stkl` in der gewünschten Stückelung abgerufen:
+
+```
+GET https://www.gold.de/kaufen/goldmuenzen/maple-leaf/?stkl=1%20oz
+GET https://www.gold.de/kaufen/goldbarren/100-gramm/
+GET https://www.gold.de/kaufen/platinbarren/?stkl=50%20g
+```
+
+Der Parser wertet die Angebotszeilen (`div.pv-row`) aus. Jede Zeile enthält in einem
+`data-iframe`-Attribut die Parameter:
+
+```
+preis=3383.5500&preis_ankauf=3341.6600
+```
+
+- `preis` = Händlerverkaufspreis (Ask, was der Händler verlangt)
+- `preis_ankauf` = Händlerankaufspreis (Bid, was der Händler beim Ankauf zahlt; `0` =
+  nicht verfügbar)
+- `pv-stkl` enthält die Stückelung (`Einheit: 1 oz`, `Gewicht: 100 g`)
+- `pVsuvTXT` enthält Qualitätshinweise wie `2. Wahl`, `gebraucht`, `Proof`
+
+value nimmt je Einheit den **günstigsten Verkaufspreis** und den **höchsten Ankaufspreis**
+über alle passenden Standard-Angebote. `2. Wahl`, Proof/Polierte Platte und beschädigte
+Angebote werden ausgeschlossen; unplausible Ankaufspreise über dem Verkaufspreis werden
+verworfen. Über 70 Katalogartikel sind auf Produktseiten und Stückelungen abgebildet; die
+Zuordnung liegt in `src/shared/retail.ts`.
+
+Wichtige Einschränkungen:
+
+- Die Seite ist ein Händler-Preisvergleich, kein amtlicher Benchmark. Preise sind
+  indikativ und können sich zwischen Abruf und Anzeige ändern.
+- Es gibt keine frei verfügbare historische Händlerpreisreihe. Für den Wertverlauf wird
+  deshalb das aktuelle Verhältnis von Händlerpreis zu Metallwert auf die historischen
+  Metallwerte angewendet. Das ist eine Näherung, keine echte Händlerpreis-Historie.
+- Die GOLD.DE-AJAX-Schnittstelle (`/ajax/preisvergleich23.php`) war am 29.11.2026 nicht
+  erreichbar (403). Deshalb nutzt value die statische Produktseite mit `?stkl=`.
+- Bei sehr vielen Positionen werden entsprechend viele Produktseiten geladen; ein Cache
+  (20 Minuten) reduziert die Abrufe.
+- Die Nutzung erfolgt auf eigene Verantwortung; GOLD.DE kann Preise, Seitenstruktur oder
+  Nutzungsbedingungen jederzeit ändern. Schlägt der Abruf fehl, bleibt der Metallwert als
+  Fallback verfügbar.
+
+### 8. Frankfurter / ECB (`fest integriert`)
 
 ```
 GET https://api.frankfurter.dev/v1/{from}..{to}?base=USD&symbols=EUR,CHF,GBP
@@ -172,6 +218,9 @@ begrenzt.
    angezeigt. Ein Fehlschlag einer Quelle verhindert die Nutzung der nächsten nicht.
 5. Fehlt ein aktueller Kurs, aber es gibt eine Historie, wird der letzte Historienwert
    als aktueller Wert verwendet (inkl. Vortagesschluss).
+6. **Händlerpreise** werden unabhängig von den Spotquellen nur für Katalogpositionen
+   geladen. Ist die Option in den Einstellungen deaktiviert oder schlägt der Abruf fehl,
+   fällt die Bewertung auf den Metallwert zurück.
 
 ## Cache
 
@@ -196,6 +245,7 @@ begrenzt.
 
 - Yahoo Chart: <https://query1.finance.yahoo.com/v8/finance/chart/GC=F>
 - Gold-API: <https://api.gold-api.com/price/XAU>
+- GOLD.DE: <https://www.gold.de/kaufen/goldmuenzen/maple-leaf/>
 - Goldprice.org: <https://data-asg.goldprice.org/dbXRates/USD>
 - Stooq CSV: <https://stooq.com/q/d/l/?s=xauusd&i=d>
 - Frankfurter: <https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR>

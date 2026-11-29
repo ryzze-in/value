@@ -50,9 +50,22 @@ export function HoldingsTable({
               </div>
               <div className="holding-cell align-right holding-value" data-label="Wert">
                 {formatMoney(valuation.value, currency)}
-                {holding.premiumPct !== 0 && (
+                {valuation.valueSource !== 'melt' ? (
+                  <span
+                    className="mini-note retail-note"
+                    title="Händlerpreis je Stück"
+                  >
+                    GOLD.DE {valuation.valueSource === 'bid' ? 'Ankauf' : 'Verkauf'}{' '}
+                    {formatMoney(
+                      valuation.valueSource === 'bid'
+                        ? valuation.retailBidDisplay ?? valuation.retailAskDisplay
+                        : valuation.retailAskDisplay,
+                      currency
+                    )}
+                  </span>
+                ) : holding.premiumPct !== 0 ? (
                   <span className="mini-note">inkl. {formatPercent(holding.premiumPct, { digits: 1 })} Aufschlag</span>
-                )}
+                ) : null}
               </div>
               <div className="holding-cell align-right" data-label="G/V">
                 {valuation.gain !== undefined ? (

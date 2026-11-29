@@ -4,6 +4,8 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { getAdapter } from '../shared/sources/adapters'
 import type { HttpRequestSpec } from '../shared/sources/types'
+import { catalogItem } from '../shared/catalog'
+import { goldDeReference, goldDeUrl, parseGoldDePage } from '../shared/retail'
 import type {
   Currency,
   FetchWarning,
@@ -17,6 +19,9 @@ import type {
   PriceQuote,
   QuotesRequestArgs,
   QuotesResult,
+  RetailQuote,
+  RetailRequestArgs,
+  RetailResult,
   SourceConfig,
   SourceTestArgs,
   SourceTestResult
@@ -306,7 +311,7 @@ export async function fetchFx(args: FxRequestArgs): Promise<FxResult> {
     url,
     headers: {
       Accept: 'application/json',
-      'User-Agent': 'value/0.1 (private portfolio app)'
+      'User-Agent': 'value/0.2 (private portfolio app)'
     }
   }
 
@@ -353,6 +358,58 @@ export async function fetchFx(args: FxRequestArgs): Promise<FxResult> {
   }
 
   return { series, warnings }
+}
+
+const RETAIL_TTL = 20 * 60 * 1000
+
+export async function fetchRetailQuotes(args: RetailRequestArgs): Promise<RetailResult> {
+  const ids = [...new Set(args.catalogIds)].filter((id) => goldDeReference(id) !== undefined)
+  const quotes: Record<string, RetailQuote> = {}
+  const warnings: FetchWarning[] = []
+  const queue = [...ids]
+
+  async function worker(): Promise<void> {
+    while (queue.length > 0) {
+      const catalogId = queue.shift()
+      if (!catalogId) break
+      const reference = goldDeReference(catalogId)
+      if (!reference) continue
+      try {
+        const spec: HttpRequestSpec = {
+          url: goldDeUrl(reference),
+          headers: {
+            Accept: 'text/html,application/xhtml+xml',
+            'User-Agent':
+              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 value/0.2',
+            Referer: 'https://www.gold.de/'
+          }
+        }
+        const body = await fetchCached(spec, RETAIL_TTL)
+        const parsed = parseGoldDePage(body, reference.unit)
+        quotes[catalogId] = {
+          catalogId,
+          ask: parsed.ask,
+          ...(parsed.bid !== undefined ? { bid: parsed.bid } : {}),
+          currency: 'EUR',
+          ...(parsed.date ? { date: parsed.date } : {}),
+          sourceName: 'GOLD.DE',
+          url: reference.url,
+          fetchedAt: new Date().toISOString()
+        }
+      } catch (error) {
+        warnings.push({
+          catalogId,
+          sourceId: 'goldde-retail',
+          message: `GOLD.DE (${catalogItem(catalogId)?.name ?? catalogId}): ${errorMessage(error)}`
+        })
+      }
+    }
+  }
+
+  await Promise.all(
+    Array.from({ length: Math.min(4, Math.max(1, ids.length)) }, () => worker())
+  )
+  return { quotes, warnings }
 }
 
 export async function testSource(args: SourceTestArgs): Promise<SourceTestResult> {

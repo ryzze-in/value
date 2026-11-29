@@ -23,6 +23,9 @@ const api: ValueApi = {
     history: (args) => ipcRenderer.invoke('market:history', args),
     fx: (args) => ipcRenderer.invoke('market:fx', args)
   },
+  retail: {
+    quotes: (args) => ipcRenderer.invoke('retail:quotes', args)
+  },
   sources: {
     test: (args) => ipcRenderer.invoke('sources:test', args)
   }

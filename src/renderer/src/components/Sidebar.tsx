@@ -108,7 +108,7 @@ export function Sidebar(): React.JSX.Element {
           <Lock size={16} />
           Sperren
         </button>
-        <div className="sidebar-meta">value v0.1 · lokal</div>
+        <div className="sidebar-meta">value v0.2 · lokal</div>
       </div>
     </aside>
   )

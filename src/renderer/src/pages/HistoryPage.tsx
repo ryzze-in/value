@@ -53,6 +53,9 @@ export function HistoryPage(): React.JSX.Element {
   const lastInvested = [...history].reverse().find((point) => point.invested !== undefined)?.invested
   const positive = (change ?? 0) >= 0
   const missingPurchaseDates = data.holdings.filter((holding) => !holding.purchase).length
+  const usesRetail = data.holdings.some(
+    (holding) => holding.priceMode === 'ask' || holding.priceMode === 'bid'
+  )
   const hasHoldings = data.holdings.length > 0
   const enoughData = history.length > 1
   const sourceNames = [
@@ -193,6 +196,12 @@ export function HistoryPage(): React.JSX.Element {
               </span>
               <span>{sourceNames ? `Kurse: ${sourceNames}` : 'Kurse werden geladen'}</span>
             </div>
+            {usesRetail && (
+              <div className="chart-retail-note">
+                Händlerpreise: GOLD.DE · Für die Historie wird das aktuelle Aufgeld auf die
+                Metallwerte angewendet.
+              </div>
+            )}
           </section>
 
           {missingPurchaseDates > 0 && (

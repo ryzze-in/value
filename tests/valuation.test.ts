@@ -8,7 +8,8 @@ import {
   fxRateAt,
   normalizePoints,
   valueAt,
-  type FxSeriesMap
+  type FxSeriesMap,
+  type RetailQuoteMap
 } from '../src/shared/valuation'
 
 const eurRates: FxPoint[] = [
@@ -135,6 +136,67 @@ describe('portfolio summary', () => {
     expect(summary.invested).toBe(0)
     expect(summary.gain).toBeUndefined()
   })
+
+  it('uses the GOLD.DE retail price when configured', () => {
+    const item = holding({
+      quantity: 2,
+      catalogId: 'gold-maple-1oz',
+      priceMode: 'ask',
+      premiumPct: 10,
+      purchase: { date: '2024-01-01', total: 3000, currency: 'EUR' }
+    })
+    const retail: RetailQuoteMap = {
+      'gold-maple-1oz': {
+        catalogId: 'gold-maple-1oz',
+        ask: 3500,
+        bid: 3300,
+        currency: 'EUR',
+        sourceName: 'GOLD.DE',
+        url: 'https://www.gold.de/kaufen/goldmuenzen/maple-leaf/',
+        fetchedAt: '2024-01-03T12:00:00Z'
+      }
+    }
+    const summary = computeSummary({
+      holdings: [item],
+      quotes,
+      prices: { gold: goldPrices },
+      fx,
+      displayCurrency: 'EUR',
+      date: '2024-01-03',
+      retail
+    })
+
+    expect(summary.currentValue).toBeCloseTo(7000)
+    expect(summary.gain).toBeCloseTo(4000)
+    expect(summary.dayChange).toBeCloseTo(350)
+  })
+
+  it('uses the retail price automatically for catalog holdings without explicit mode', () => {
+    const item = holding({
+      catalogId: 'gold-maple-1oz',
+      purchase: { date: '2024-01-01', total: 3000, currency: 'EUR' }
+    })
+    const retail: RetailQuoteMap = {
+      'gold-maple-1oz': {
+        catalogId: 'gold-maple-1oz',
+        ask: 3500,
+        currency: 'EUR',
+        sourceName: 'GOLD.DE',
+        url: 'https://www.gold.de/kaufen/goldmuenzen/maple-leaf/',
+        fetchedAt: '2024-01-03T12:00:00Z'
+      }
+    }
+    const summary = computeSummary({
+      holdings: [item],
+      quotes,
+      prices: { gold: goldPrices },
+      fx,
+      displayCurrency: 'EUR',
+      date: '2024-01-03',
+      retail
+    })
+    expect(summary.currentValue).toBeCloseTo(3500)
+  })
 })
 
 describe('value history', () => {
@@ -173,5 +235,37 @@ describe('value history', () => {
     expect(points).toHaveLength(1)
     expect(points[0]?.date).toBe('2024-01-03')
     expect(points[0]?.invested).toBeUndefined()
+  })
+
+  it('applies the current retail premium to the historical melt value', () => {
+    const item = holding({
+      catalogId: 'gold-maple-1oz',
+      priceMode: 'ask',
+      purchase: { date: '2024-01-02', total: 1700, currency: 'EUR' }
+    })
+    const retail: RetailQuoteMap = {
+      'gold-maple-1oz': {
+        catalogId: 'gold-maple-1oz',
+        ask: 3500,
+        currency: 'EUR',
+        sourceName: 'GOLD.DE',
+        url: 'https://www.gold.de/kaufen/goldmuenzen/maple-leaf/',
+        fetchedAt: '2024-01-03T12:00:00Z'
+      }
+    }
+    const points = computeHistory({
+      holdings: [item],
+      prices: { gold: goldPrices },
+      fx,
+      displayCurrency: 'EUR',
+      from: '2024-01-02',
+      to: '2024-01-03',
+      retail,
+      includeInvested: true
+    })
+    const factor = 3500 / (2000 * 0.91)
+    expect(points[0]?.value).toBeCloseTo(1900 * 0.91 * factor)
+    expect(points[1]?.value).toBeCloseTo(3500)
+    expect(points[1]?.invested).toBeCloseTo(1700)
   })
 })

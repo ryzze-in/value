@@ -60,8 +60,12 @@ export function PortfolioPage(): React.JSX.Element {
       ? (trendChange / trend[0].value) * 100
       : undefined
   const sourceLabel =
-    [...new Set(Object.values(market.quotes).map((quote) => quote?.sourceName))].filter(Boolean).join(', ') ||
-    'Spotpreise'
+    [
+      ...new Set(Object.values(market.quotes).map((quote) => quote?.sourceName)),
+      Object.keys(market.retail).length > 0 ? 'GOLD.DE Händlerpreise' : undefined
+    ]
+      .filter(Boolean)
+      .join(', ') || 'Spotpreise'
   const hasHoldings = data.holdings.length > 0
   const gainPositive = (summary.gain ?? 0) >= 0
   const dayPositive = (summary.dayChange ?? 0) >= 0

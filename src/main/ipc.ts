@@ -16,11 +16,12 @@ import type {
   FxRequestArgs,
   HistoryRequestArgs,
   QuotesRequestArgs,
+  RetailRequestArgs,
   SourceTestArgs,
   UnlockVaultArgs
 } from '../shared/types'
 import { addRecent, forgetRecent, recentVaults } from './app-state'
-import { fetchFx, fetchHistory, fetchQuotes, testSource } from './market'
+import { fetchFx, fetchHistory, fetchQuotes, fetchRetailQuotes, testSource } from './market'
 import {
   changeVaultPassword,
   createVaultSession,
@@ -145,6 +146,11 @@ export function registerIpc(): void {
   ipcMain.handle('market:fx', async (_event, args: unknown) => {
     if (!isRecord(args)) throw new Error('Ungültige Anfrage.')
     return fetchFx(args as unknown as FxRequestArgs)
+  })
+
+  ipcMain.handle('retail:quotes', async (_event, args: unknown) => {
+    if (!isRecord(args)) throw new Error('Ungültige Anfrage.')
+    return fetchRetailQuotes(args as unknown as RetailRequestArgs)
   })
 
   ipcMain.handle('sources:test', async (_event, args: unknown) => {

@@ -5,6 +5,7 @@ import {
   ArrowUp,
   CheckCircle2,
   Database,
+  Euro,
   ExternalLink,
   FlaskConical,
   FolderSync,
@@ -327,6 +328,29 @@ export function SettingsPage(): React.JSX.Element {
           </button>
         </div>
 
+        <div className="retail-setting">
+          <span className="settings-icon small-icon">
+            <Euro size={15} />
+          </span>
+          <div className="grow">
+            <strong>Händlerpreise von GOLD.DE</strong>
+            <span>
+              Verkaufs- und Ankaufspreise für Katalog-Münzen und -Barren laden. Die Bewertung
+              lässt sich pro Position umstellen.
+            </span>
+          </div>
+          <label className="switch" title="Händlerpreise laden">
+            <input
+              type="checkbox"
+              checked={data.settings.retailEnabled}
+              onChange={(event) =>
+                updateSettings({ retailEnabled: event.target.checked })
+              }
+            />
+            <span />
+          </label>
+        </div>
+
         <div className="source-list">
           {sources.map((source, index) => {
             const adapter = getAdapter(source.adapter)
@@ -457,7 +481,7 @@ export function SettingsPage(): React.JSX.Element {
           <div>
             <h2>Über value</h2>
             <p>
-              Version {info?.version ?? '0.1.0'} · {info?.platform ?? '–'} · lokale
+              Version {info?.version ?? '0.2.0'} · {info?.platform ?? '–'} · lokale
               Desktop-Anwendung
             </p>
           </div>
@@ -497,6 +521,12 @@ export function SettingsPage(): React.JSX.Element {
                   Goldprice.org <ExternalLink size={13} />
                 </button>
                 <span>Spot-Fallback für Gold und Silber.</span>
+              </li>
+              <li>
+                <button type="button" onClick={() => void openLink('https://www.gold.de')}>
+                  GOLD.DE <ExternalLink size={13} />
+                </button>
+                <span>Händler-Verkaufs- und Ankaufspreise pro Münz-/Barrentyp (EUR).</span>
               </li>
               <li>
                 <button type="button" onClick={() => void openLink('https://stooq.com')}>

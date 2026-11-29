@@ -6,12 +6,14 @@ import {
   type Holding,
   type Metal,
   type PricePoint,
-  type PriceQuote
+  type PriceQuote,
+  type RetailQuote
 } from './types'
 
 export type PriceSeriesMap = Partial<Record<Metal, PricePoint[]>>
 export type FxSeriesMap = Partial<Record<Currency, FxPoint[]>>
 export type QuoteMap = Partial<Record<Metal, PriceQuote>>
+export type RetailQuoteMap = Record<string, RetailQuote>
 
 export function isIsoDate(value: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(value)
@@ -138,6 +140,56 @@ export function convertCurrency(
   return (amount / fromRate) * toRate
 }
 
+/** Converts a EUR amount into the display currency using ECB rates. */
+export function eurToCurrency(
+  amount: number,
+  displayCurrency: Currency,
+  date: string,
+  fx: FxSeriesMap
+): number | undefined {
+  if (displayCurrency === 'EUR') return amount
+  const eurRate = fxRateAt('EUR', date, fx)
+  const displayRate = fxRateAt(displayCurrency, date, fx)
+  if (eurRate === undefined || displayRate === undefined || eurRate <= 0) return undefined
+  return (amount / eurRate) * displayRate
+}
+
+export function retailQuoteForHolding(
+  holding: Holding,
+  retail: RetailQuoteMap | undefined
+): RetailQuote | undefined {
+  if (!holding.catalogId || !retail) return undefined
+  return retail[holding.catalogId]
+}
+
+export function retailUnitPriceEur(
+  holding: Holding,
+  quote: RetailQuote | undefined
+): number | undefined {
+  if (!quote) return undefined
+  if (holding.priceMode === 'bid') return quote.bid
+  return quote.ask
+}
+
+export function retailValueFactor(
+  holding: Holding,
+  quote: RetailQuote | undefined,
+  date: string,
+  displayCurrency: Currency,
+  priceUsdOz: number | undefined,
+  fx: FxSeriesMap
+): number | undefined {
+  const unitPrice = retailUnitPriceEur(holding, quote)
+  if (unitPrice === undefined || priceUsdOz === undefined) return undefined
+  const displayRate = fxRateAt(displayCurrency, date, fx)
+  const retailDisplay = eurToCurrency(unitPrice, displayCurrency, date, fx)
+  if (displayRate === undefined || retailDisplay === undefined || displayRate <= 0) return undefined
+  const baseMelt = (holding.fineWeightG / TROY_OUNCE_GRAMS) * priceUsdOz * displayRate
+  if (baseMelt <= 0) return undefined
+  const factor = retailDisplay / baseMelt
+  return Number.isFinite(factor) && factor > 0 ? factor : undefined
+}
+
 export function metalPriceUsdOzAt(
   metal: Metal,
   date: string,
@@ -200,6 +252,13 @@ export interface HoldingValuation {
   gainPct: number | undefined
   priceUsdOz: number | undefined
   fineWeightTotal: number
+  retailAsk?: number
+  retailBid?: number
+  retailAskDisplay?: number
+  retailBidDisplay?: number
+  /** Multiplier applied to the melt value for retail-based valuation. */
+  valueFactor: number
+  valueSource: 'melt' | 'ask' | 'bid'
 }
 
 export function valuateHolding(
@@ -208,15 +267,48 @@ export function valuateHolding(
   displayCurrency: Currency,
   prices: PriceSeriesMap,
   fx: FxSeriesMap,
-  quotes?: QuoteMap
+  quotes?: QuoteMap,
+  retail?: RetailQuoteMap
 ): HoldingValuation {
   const priceUsdOz = metalPriceUsdOzAt(holding.metal, date, prices, quotes)
-  const value =
+  const quote = retailQuoteForHolding(holding, retail)
+  const displayRate = fxRateAt(displayCurrency, date, fx)
+  const baseMelt =
+    priceUsdOz !== undefined && displayRate !== undefined
+      ? holding.quantity *
+        (holding.fineWeightG / TROY_OUNCE_GRAMS) *
+        priceUsdOz *
+        displayRate
+      : undefined
+  const wantsRetail = holding.priceMode !== 'melt'
+  const unitPrice = wantsRetail ? retailUnitPriceEur(holding, quote) : undefined
+  const retailValue =
+    unitPrice !== undefined
+      ? (() => {
+          const converted = eurToCurrency(unitPrice, displayCurrency, date, fx)
+          return converted === undefined ? undefined : holding.quantity * converted
+        })()
+      : undefined
+  const factor =
+    baseMelt !== undefined && baseMelt > 0 && retailValue !== undefined
+      ? retailValue / baseMelt
+      : 1
+  const meltValue =
     priceUsdOz === undefined
       ? undefined
       : holdingValueOn(holding, date, displayCurrency, prices, fx, quotes)
+  const value =
+    wantsRetail && retailValue !== undefined ? retailValue : meltValue
   const cost = purchaseCostIn(holding, displayCurrency, fx)
   const gain = value !== undefined && cost !== undefined ? value - cost : undefined
+  const askDisplay =
+    quote !== undefined
+      ? eurToCurrency(quote.ask, displayCurrency, date, fx)
+      : undefined
+  const bidDisplay =
+    quote?.bid !== undefined
+      ? eurToCurrency(quote.bid, displayCurrency, date, fx)
+      : undefined
   return {
     holding,
     value,
@@ -224,7 +316,17 @@ export function valuateHolding(
     gain,
     gainPct: gain !== undefined && cost ? (gain / cost) * 100 : undefined,
     priceUsdOz,
-    fineWeightTotal: holding.quantity * holding.fineWeightG
+    fineWeightTotal: holding.quantity * holding.fineWeightG,
+    ...(quote ? { retailAsk: quote.ask, ...(quote.bid !== undefined ? { retailBid: quote.bid } : {}) } : {}),
+    ...(askDisplay !== undefined ? { retailAskDisplay: askDisplay } : {}),
+    ...(bidDisplay !== undefined ? { retailBidDisplay: bidDisplay } : {}),
+    valueFactor: factor,
+    valueSource:
+      wantsRetail && retailValue !== undefined
+        ? holding.priceMode === 'bid'
+          ? 'bid'
+          : 'ask'
+        : 'melt'
   }
 }
 
@@ -259,8 +361,9 @@ export function computeSummary(args: {
   fx: FxSeriesMap
   displayCurrency: Currency
   date: string
+  retail?: RetailQuoteMap
 }): PortfolioSummary {
-  const { holdings, quotes, prices, fx, displayCurrency, date } = args
+  const { holdings, quotes, prices, fx, displayCurrency, date, retail } = args
   const allocations = new Map<Metal, { value: number; grams: number }>()
   for (const metal of METALS) allocations.set(metal, { value: 0, grams: 0 })
   const fineWeightByMetal = Object.fromEntries(METALS.map((metal) => [metal, 0])) as Record<
@@ -278,7 +381,15 @@ export function computeSummary(args: {
   let totalForDayChange = 0
 
   for (const holding of holdings) {
-    const valuation = valuateHolding(holding, date, displayCurrency, prices, fx, quotes)
+    const valuation = valuateHolding(
+      holding,
+      date,
+      displayCurrency,
+      prices,
+      fx,
+      quotes,
+      retail
+    )
     fineWeightByMetal[holding.metal] += valuation.fineWeightTotal
     if (valuation.value !== undefined) {
       currentValue += valuation.value
@@ -311,12 +422,15 @@ export function computeSummary(args: {
     ) {
       const rate = fxRateAt(displayCurrency, date, fx)
       if (rate !== undefined) {
+        const premiumFactor =
+          valuation.valueSource === 'melt' ? 1 + holding.premiumPct / 100 : 1
         const delta =
           holding.quantity *
           (holding.fineWeightG / TROY_OUNCE_GRAMS) *
           (valuation.priceUsdOz - previousClose) *
-          (1 + holding.premiumPct / 100) *
-          rate
+          premiumFactor *
+          rate *
+          valuation.valueFactor
         dayChange += delta
         totalForDayChange += valuation.value
       } else {
@@ -376,10 +490,28 @@ export function computeHistory(args: {
   from: string
   to: string
   quotes?: QuoteMap
+  retail?: RetailQuoteMap
   includeInvested?: boolean
 }): HistoryPoint[] {
-  const { holdings, prices, fx, displayCurrency, from, to, quotes, includeInvested } = args
+  const { holdings, prices, fx, displayCurrency, from, to, quotes, retail, includeInvested } = args
   if (holdings.length === 0) return []
+
+  const retailFactors = new Map<string, number>()
+  for (const holding of holdings) {
+    if (holding.priceMode === 'melt') continue
+    const quote = retailQuoteForHolding(holding, retail)
+    if (!quote) continue
+    const referencePrice = metalPriceUsdOzAt(holding.metal, to, prices, quotes)
+    const factor = retailValueFactor(
+      holding,
+      quote,
+      to,
+      displayCurrency,
+      referencePrice,
+      fx
+    )
+    if (factor !== undefined) retailFactors.set(holding.id, factor)
+  }
 
   const metals = new Set(holdings.map((holding) => holding.metal))
   const dates = new Set<string>()
@@ -411,12 +543,23 @@ export function computeHistory(args: {
     let value = 0
     let valid = true
     for (const holding of active) {
-      const holdingValue = holdingValueOn(holding, date, displayCurrency, prices, fx, quotes)
-      if (holdingValue === undefined) {
+      const price = metalPriceUsdOzAt(holding.metal, date, prices, quotes)
+      const rate = fxRateAt(displayCurrency, date, fx)
+      if (price === undefined || rate === undefined) {
         valid = false
         break
       }
-      value += holdingValue
+      const base =
+        holding.quantity *
+        (holding.fineWeightG / TROY_OUNCE_GRAMS) *
+        price *
+        rate
+      const factor = retailFactors.get(holding.id)
+      if (factor !== undefined) {
+        value += base * factor
+      } else {
+        value += base * (1 + holding.premiumPct / 100)
+      }
     }
     if (!valid) continue
 
