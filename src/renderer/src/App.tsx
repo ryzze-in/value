@@ -8,7 +8,7 @@ import { PortfolioPage } from './pages/PortfolioPage'
 import { HistoryPage } from './pages/HistoryPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { applyTheme } from './lib/theme'
-import { getLanguage, setLanguage, translate } from './lib/i18n'
+import { setLanguage, translate } from './lib/i18n'
 
 export default function App(): React.JSX.Element {
   const boot = useApp((state) => state.boot)
@@ -18,7 +18,7 @@ export default function App(): React.JSX.Element {
   const start = useApp((state) => state.start)
   const refreshQuotes = useApp((state) => state.refreshQuotes)
   const started = useRef(false)
-  const language = data?.settings.language ?? getLanguage()
+  const language = useApp((state) => state.data?.settings.language ?? state.language)
 
   useEffect(() => {
     if (started.current) return

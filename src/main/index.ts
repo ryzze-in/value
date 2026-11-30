@@ -186,6 +186,20 @@ async function captureScreenshot(window: BrowserWindow): Promise<void> {
         )
         await new Promise((resolve) => setTimeout(resolve, 900))
       }
+      if (!app.isPackaged && process.env.VALUE_DEMO_ACTION === 'lock-language') {
+        await window.webContents.executeJavaScript(
+          `document.querySelector('.lock-button')?.click()`
+        )
+        await new Promise((resolve) => setTimeout(resolve, 900))
+        const target = process.env.VALUE_DEMO_AUTH_LANGUAGE ?? 'en'
+        const index = ['de', 'en', 'es', 'fr'].indexOf(target)
+        if (index >= 0) {
+          await window.webContents.executeJavaScript(
+            `document.querySelectorAll('.auth-language-switch button')[${index}]?.click()`
+          )
+          await new Promise((resolve) => setTimeout(resolve, 700))
+        }
+      }
       if (!app.isPackaged && process.env.VALUE_DEMO_THEME) {
         await window.webContents.executeJavaScript(
           `document.documentElement.dataset.theme = ${JSON.stringify(process.env.VALUE_DEMO_THEME)}`
@@ -197,6 +211,10 @@ async function captureScreenshot(window: BrowserWindow): Promise<void> {
           `document.querySelector('.app-main').scrollTop = 760`
         )
         await new Promise((resolve) => setTimeout(resolve, 500))
+      }
+      if (!app.isPackaged) {
+        window.webContents.sendInputEvent({ type: 'mouseMove', x: 4, y: 4 })
+        await new Promise((resolve) => setTimeout(resolve, 250))
       }
       const image = await window.webContents.capturePage()
       await mkdir(dirname(target), { recursive: true }).catch(() => undefined)

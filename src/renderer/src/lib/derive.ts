@@ -7,6 +7,7 @@ import {
   computeSummary,
   downsample,
   fxRateAt,
+  seriesSince,
   todayKey,
   type FxSeriesMap,
   type HistoryPoint,
@@ -140,13 +141,12 @@ export function displayMetalPrice(
 export function sparklinePoints(
   market: MarketState,
   metal: Metal,
-  days = 90
+  from: string,
+  maxPoints = 60
 ): Array<{ date: string; value: number }> {
   const points = market.history[metal]
   if (!points) return []
-  const cutoff = addDaysKey(todayKey(), -days)
-  const filtered = points.filter((point) => point.date >= cutoff)
-  return downsample(filtered, 60)
+  return downsample(seriesSince(points, from), maxPoints)
 }
 
 export function metalSourceLabel(market: MarketState, metal: Metal): string | undefined {

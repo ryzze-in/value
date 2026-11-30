@@ -5,7 +5,9 @@ import { parseAppData } from '../src/shared/schema'
 describe('portfolio schema', () => {
   it('accepts the default data', () => {
     const data = createEmptyData()
+    expect(data.settings.language).toBe('en')
     expect(parseAppData(data).settings.currency).toBe('EUR')
+    expect(parseAppData(data).settings.language).toBe('en')
   })
 
   it('rejects negative quantities and invalid currencies', () => {
@@ -59,7 +61,7 @@ describe('portfolio schema', () => {
     }
     const parsed = parseAppData(old)
     expect(parsed.settings.retailEnabled).toBe(true)
-    expect(parsed.settings.language).toBe('de')
+    expect(parsed.settings.language).toBe('en')
     expect(parsed.settings.overviewRange).toBe('3M')
     expect(parsed.settings.visibleMetals).toEqual(['gold', 'silver', 'platinum'])
     expect(parsed.holdings[0]?.priceMode).toBeUndefined()

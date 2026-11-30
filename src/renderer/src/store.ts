@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { createEmptyData, createSampleData, defaultSettings } from '@shared/defaults'
 import { applySaleToHoldings, findHoldingGroup } from '@shared/holdings'
-import { METALS, type AppData, type Currency, type FetchWarning, type Holding, type Metal, type PriceQuote, type RetailQuote, type SaleRecord, type Settings, type SourceConfig, type VaultInfo } from '@shared/types'
+import { METALS, type AppData, type Currency, type FetchWarning, type Holding, type Language, type Metal, type PriceQuote, type RetailQuote, type SaleRecord, type Settings, type SourceConfig, type VaultInfo } from '@shared/types'
 import {
   activityStartDate,
   addDaysKey,
@@ -10,7 +10,7 @@ import {
   type PriceSeriesMap
 } from '@shared/valuation'
 import { errorText } from './lib/format'
-import { setLanguage, t } from './lib/i18n'
+import { getLanguage, setLanguage, t } from './lib/i18n'
 import { applyTheme, resolveTheme } from './lib/theme'
 
 export type Page = 'portfolio' | 'history' | 'settings'
@@ -40,6 +40,7 @@ interface AppStore {
   locked: boolean
   sessionPath: string | null
   data: AppData | null
+  language: Language
   page: Page
   market: MarketState
   recent: VaultInfo[]
@@ -57,6 +58,7 @@ interface AppStore {
   loadRecent: () => Promise<void>
   deleteRecent: (path: string) => Promise<void>
   setPage: (page: Page) => void
+  setUiLanguage: (language: Language) => void
   saveNow: () => Promise<void>
   refreshMarket: () => Promise<void>
   refreshQuotes: () => Promise<void>
@@ -98,6 +100,7 @@ export const useApp = create<AppStore>((set, get) => ({
   locked: true,
   sessionPath: null,
   data: null,
+  language: getLanguage(),
   page: 'portfolio',
   market: emptyMarket(),
   recent: [],
@@ -118,6 +121,7 @@ export const useApp = create<AppStore>((set, get) => ({
           locked: false,
           sessionPath: session.path,
           data: session.data,
+          language: session.data.settings.language,
           saveState: 'saved',
           lastSavedAt: session.data.updatedAt
         })
@@ -136,12 +140,14 @@ export const useApp = create<AppStore>((set, get) => ({
 
   async createVault(path, password) {
     const data = createEmptyData()
+    data.settings.language = get().language
     const session = await window.api.vault.create({ path, password, data })
     set({
       boot: 'ready',
       locked: false,
       sessionPath: session.path,
       data: session.data,
+      language: session.data.settings.language,
       page: 'portfolio',
       saveState: 'saved',
       lastSavedAt: session.data.updatedAt,
@@ -161,6 +167,7 @@ export const useApp = create<AppStore>((set, get) => ({
       locked: false,
       sessionPath: session.path,
       data: session.data,
+      language: session.data.settings.language,
       page: 'portfolio',
       saveState: 'saved',
       lastSavedAt: session.data.updatedAt,
@@ -212,6 +219,11 @@ export const useApp = create<AppStore>((set, get) => ({
 
   setPage(page) {
     set({ page })
+  },
+
+  setUiLanguage(language) {
+    setLanguage(language)
+    set({ language })
   },
 
   async saveNow() {
@@ -464,7 +476,7 @@ export const useApp = create<AppStore>((set, get) => ({
   updateSettings(patch) {
     commit((data) => ({ ...data, settings: { ...data.settings, ...patch } }))
     if (patch.theme) applyTheme(patch.theme)
-    if (patch.language) setLanguage(patch.language)
+    if (patch.language) get().setUiLanguage(patch.language)
     if (patch.currency || patch.retailEnabled !== undefined) void get().refreshMarket()
   },
 

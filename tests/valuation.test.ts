@@ -7,6 +7,8 @@ import {
   downsample,
   fxRateAt,
   normalizePoints,
+  seriesChange,
+  seriesSince,
   valueAt,
   type FxSeriesMap,
   type RetailQuoteMap
@@ -81,6 +83,22 @@ describe('series helpers', () => {
     expect(sampled).toHaveLength(10)
     expect(sampled[0]).toBe(points[0])
     expect(sampled[sampled.length - 1]).toBe(points[points.length - 1])
+  })
+
+  it('filters a series from the selected range start', () => {
+    const filtered = seriesSince(goldPrices, '2024-01-02')
+    expect(filtered.map((point) => point.date)).toEqual(['2024-01-02', '2024-01-03'])
+  })
+
+  it('calculates percentage and absolute change over a series', () => {
+    const change = seriesChange([{ value: 100 }, { value: 110 }])
+    expect(change?.first).toBe(100)
+    expect(change?.last).toBe(110)
+    expect(change?.changeAbs).toBe(10)
+    expect(change?.changePct).toBeCloseTo(10)
+    expect(seriesChange([{ value: 200 }, { value: 170 }])?.changePct).toBeCloseTo(-15)
+    expect(seriesChange([{ value: 100 }])).toBeUndefined()
+    expect(seriesChange([{ value: 0 }, { value: 100 }])).toBeUndefined()
   })
 })
 

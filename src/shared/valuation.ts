@@ -594,6 +594,38 @@ export function downsample<T>(points: T[], maxPoints: number): T[] {
   return result
 }
 
+export function seriesSince<T extends { date: string }>(points: T[], from: string): T[] {
+  return points.filter((point) => point.date >= from)
+}
+
+export interface SeriesChange {
+  first: number
+  last: number
+  changeAbs: number
+  changePct: number
+}
+
+export function seriesChange(points: Array<{ value: number }>): SeriesChange | undefined {
+  if (points.length < 2) return undefined
+  const first = points[0]?.value
+  const last = points[points.length - 1]?.value
+  if (
+    first === undefined ||
+    last === undefined ||
+    !Number.isFinite(first) ||
+    !Number.isFinite(last) ||
+    first <= 0
+  ) {
+    return undefined
+  }
+  return {
+    first,
+    last,
+    changeAbs: last - first,
+    changePct: (last / first - 1) * 100
+  }
+}
+
 export function activityStartDate(holdings: Holding[]): string | undefined {
   return earliestDate(...holdings.map((holding) => holdingStartDate(holding)))
 }

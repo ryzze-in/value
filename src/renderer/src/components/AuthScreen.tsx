@@ -18,9 +18,9 @@ import {
   Coins
 } from 'lucide-react'
 import { errorText } from '../lib/format'
-import { getLanguage } from '../lib/i18n'
 import { useApp } from '../store'
 import { useI18n } from '../lib/useI18n'
+import { LANGUAGES, LANGUAGE_LABELS } from '@shared/types'
 import { Logo } from './Logo'
 
 type Mode = 'welcome' | 'create' | 'unlock'
@@ -43,7 +43,8 @@ export function AuthScreen(): React.JSX.Element {
   const createVault = useApp((state) => state.createVault)
   const unlockVault = useApp((state) => state.unlockVault)
   const startupError = useApp((state) => state.startupError)
-  const { t } = useI18n()
+  const setUiLanguage = useApp((state) => state.setUiLanguage)
+  const { t, language } = useI18n()
 
   const [mode, setMode] = useState<Mode>('welcome')
   const [path, setPath] = useState('')
@@ -87,7 +88,7 @@ export function AuthScreen(): React.JSX.Element {
 
   async function chooseCreate(): Promise<void> {
     setError(null)
-    const selected = await window.api.vault.chooseCreatePath(getLanguage())
+    const selected = await window.api.vault.chooseCreatePath(language)
     if (!selected) return
     setPath(selected)
     resetForm()
@@ -96,7 +97,7 @@ export function AuthScreen(): React.JSX.Element {
 
   async function chooseOpen(): Promise<void> {
     setError(null)
-    const selected = await window.api.vault.chooseOpenPath(getLanguage())
+    const selected = await window.api.vault.chooseOpenPath(language)
     if (!selected) return
     setPath(selected)
     resetForm()
@@ -144,7 +145,7 @@ export function AuthScreen(): React.JSX.Element {
       <section className="auth-brand">
         <div className="auth-brand-top">
           <Logo size={40} wordmark />
-          <span className="auth-version">v0.4</span>
+          <span className="auth-version">v0.5</span>
         </div>
         <div className="auth-copy">
           <span className="eyebrow">{t('auth.eyebrow')}</span>
@@ -437,6 +438,26 @@ export function AuthScreen(): React.JSX.Element {
               </div>
             </>
           )}
+
+          <div className="auth-language">
+            <span>{t('language.label')}</span>
+            <div
+              className="segmented mini auth-language-switch"
+              role="group"
+              aria-label={t('language.label')}
+            >
+              {LANGUAGES.map((entry) => (
+                <button
+                  key={entry}
+                  type="button"
+                  className={language === entry ? 'active' : ''}
+                  onClick={() => setUiLanguage(entry)}
+                >
+                  {LANGUAGE_LABELS[entry]}
+                </button>
+              ))}
+            </div>
+          </div>
 
           <div className="auth-card-footer">
             <span>

@@ -1284,13 +1284,36 @@ code {
   margin-top: 16px;
 }
 
+.auth-language {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.auth-language > span {
+  color: var(--text-faint);
+  font-size: 11.5px;
+}
+
+.auth-language-switch {
+  flex: 1;
+  max-width: 250px;
+}
+
+.auth-language-switch button {
+  padding: 5px 4px;
+  font-size: 10.5px;
+}
+
 .auth-card-footer {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 16px;
-  margin-top: 26px;
-  padding-top: 16px;
-  border-top: 1px solid var(--border);
+  margin-top: 12px;
   color: var(--text-faint);
   font-size: 10px;
 }

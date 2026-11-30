@@ -59,9 +59,13 @@ auf Deutsch, Englisch, Spanisch oder Französisch umstellen:
   1 J, 5 J und Max.
 - **Übersichts-Zeitraum:** Das Chart auf der Übersichtsseite lässt sich zwischen 1 M, 3 M,
   6 M, 1 J, 5 J und Max umschalten. Die Auswahl wird automatisch in der verschlüsselten
-  Datei gespeichert und beim nächsten Start wiederhergestellt.
+  Datei gespeichert und beim nächsten Start wiederhergestellt. Derselbe Zeitraum gilt auch
+  für die Sparklines der Metallkarten; Prozent- und Absolutveränderung dort beziehen sich
+  auf den gewählten Zeitraum.
 - **Sprachen:** Deutsch, English, Español und Français – inklusive Datums-, Zahlen- und
-  Währungsformat. Die Sprache wird ebenfalls in der Datei gespeichert.
+  Währungsformat. Englisch ist der Standard neuer Installationen; der Sprachumschalter ist
+  auch auf der Loginseite verfügbar. Die Sprache wird pro Portfoliodatei gespeichert und
+  hat nach dem Entsperren Vorrang vor der Geräteauswahl.
 - **Angezeigte Metalle:** In den Einstellungen lässt sich festlegen, welche Spotpreis-Karten
   (Gold, Silber, Platin) auf der Übersichtsseite erscheinen. Portfoliowert und Allokation
   bleiben davon unberührt.
@@ -121,8 +125,8 @@ npm run dist
 
 erzeugt unter `release/`:
 
-- `value-0.4.0-setup.exe` – Installer
-- `value-0.4.0-portable.exe` – portable Anwendung
+- `value-0.5.0-setup.exe` – Installer
+- `value-0.5.0-portable.exe` – portable Anwendung
 
 Die Builds sind nicht code-signiert; Windows SmartScreen kann daher warnen.
 Falls `electron-builder` den Electron-Download nicht abschließen kann, lässt sich die
@@ -258,9 +262,11 @@ Vollständigkeit aller Übersetzungsschlüssel in allen vier Sprachen.
 
 Die Oberfläche ist auf Deutsch, Englisch, Spanisch und Französisch verfügbar. Die Auswahl
 unter **Einstellungen → Sprache** wirkt sofort und wird zusammen mit dem Portfolio
-gespeichert. Beim gesperrten Portfolio verwendet die Anmeldemaske die zuletzt gewählte
-Sprache. Zahlen, Datum und Währung folgen dem jeweiligen Locale (z. B. `22.025,13 €` vs.
-`€22,025.13`).
+gespeichert. Bereits auf der Loginseite lässt sich die Sprache umschalten; diese
+Geräteauswahl bleibt über Neustarts erhalten und wird beim Anlegen eines neuen Portfolios
+übernommen. Bei einem bestehenden Portfolio hat nach dem Entsperren die in der Datei
+gespeicherte Sprache Vorrang. Zahlen, Datum und Währung folgen dem jeweiligen Locale
+(z. B. `22.025,13 €` vs. `€22,025.13`).
 
 ## Bekannte Grenzen / Roadmap
 
@@ -279,5 +285,5 @@ Sprache. Zahlen, Datum und Währung folgen dem jeweiligen Locale (z. B. `22.025,
 
 ## Lizenz / Status
 
-Privates Projekt unter `ryzze-in/value`. Version 0.4.0. Nutzung auf eigene Verantwortung;
+Privates Projekt unter `ryzze-in/value`. Version 0.5.0. Nutzung auf eigene Verantwortung;
 Datenquellen unterliegen den Bedingungen der jeweiligen Anbieter.

@@ -76,7 +76,7 @@ export const HoldingSchema = z.object({
 export const SettingsSchema = z.object({
   currency: currencySchema,
   theme: z.enum(THEMES),
-  language: z.enum(LANGUAGES).default('de'),
+  language: z.enum(LANGUAGES).default('en'),
   refreshMinutes: z.number().int().min(0).max(1440),
   retailEnabled: z.boolean().default(true),
   visibleMetals: z.array(metalSchema).min(1).default([...METALS]),

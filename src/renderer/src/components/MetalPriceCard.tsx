@@ -1,28 +1,38 @@
 import { ArrowDownRight, ArrowUpRight } from 'lucide-react'
 import { Area, AreaChart, ResponsiveContainer } from 'recharts'
-import { METAL_META, TROY_OUNCE_GRAMS, type Metal, type PriceQuote } from '@shared/types'
+import { METAL_META, TROY_OUNCE_GRAMS, type Metal, type OverviewRange, type PriceQuote } from '@shared/types'
 import type { DisplayMetalPrice } from '../lib/derive'
 import { formatDate, formatMoney, formatNumber, formatPercent } from '../lib/format'
 import { useI18n } from '../lib/useI18n'
 import { MetalBadge } from './MetalBadge'
 
+export interface MetalPeriodChange {
+  changePct?: number
+  changeAbs?: number
+}
+
 export function MetalPriceCard({
   metal,
   quote,
   display,
+  range,
+  periodChange,
   sparkline,
   sourceLabel
 }: {
   metal: Metal
   quote?: PriceQuote
   display?: DisplayMetalPrice
+  range: OverviewRange
+  periodChange?: MetalPeriodChange
   sparkline: Array<{ date: string; value: number }>
   sourceLabel?: string
 }): React.JSX.Element {
   const { t } = useI18n()
   const meta = METAL_META[metal]
   const currency = display?.currency ?? 'EUR'
-  const positive = (display?.changePct ?? 0) >= 0
+  const changePct = periodChange?.changePct
+  const positive = (changePct ?? 0) >= 0
   const gradientId = `spark-${metal}`
 
   return (
@@ -38,14 +48,15 @@ export function MetalPriceCard({
           </div>
         </div>
         <span
-          className={`change-pill ${display?.changePct === undefined ? 'flat' : positive ? 'positive' : 'negative'}`}
+          className={`change-pill ${changePct === undefined ? 'flat' : positive ? 'positive' : 'negative'}`}
+          title={t(`range.long.${range}`)}
         >
-          {display?.changePct === undefined ? (
+          {changePct === undefined ? (
             '–'
           ) : (
             <>
               {positive ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}
-              {formatPercent(display.changePct, { sign: false })}
+              {formatPercent(changePct, { sign: false })}
             </>
           )}
         </span>
@@ -97,10 +108,11 @@ export function MetalPriceCard({
         <span>
           {quote ? t('price.asOf', { date: formatDate(quote.date) }) : t('price.noData')}
         </span>
-        <span className={positive ? 'positive' : 'negative'}>
-          {display?.changeAbs !== undefined
-            ? t('price.today', {
-                value: formatMoney(display.changeAbs, currency, { sign: true })
+        <span className={changePct === undefined ? '' : positive ? 'positive' : 'negative'}>
+          {periodChange?.changeAbs !== undefined
+            ? t('price.periodChange', {
+                range: t(`range.${range}`),
+                value: formatMoney(periodChange.changeAbs, currency, { sign: true })
               })
             : ''}
         </span>

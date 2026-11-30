@@ -10,9 +10,9 @@ export const LANGUAGE_META: Record<Language, { locale: string; label: string }> 
 const STORAGE_KEY = 'value.language'
 
 function readStoredLanguage(): Language {
-  if (typeof localStorage === 'undefined') return 'de'
+  if (typeof localStorage === 'undefined') return 'en'
   const value = localStorage.getItem(STORAGE_KEY)
-  return value === 'en' || value === 'es' || value === 'fr' || value === 'de' ? value : 'de'
+  return value === 'en' || value === 'es' || value === 'fr' || value === 'de' ? value : 'en'
 }
 
 let currentLanguage: Language = readStoredLanguage()
@@ -284,6 +284,7 @@ const TRANSLATIONS: Record<Language, Record<string, string>> = {
     'price.perOunce': '{price} / Feinunze',
     'price.asOf': 'Stand {date}',
     'price.today': '{value} heute',
+    'price.periodChange': '{range}: {value}',
     'price.noData': 'Keine Kursdaten',
     'price.spot': 'Spot',
 
@@ -863,6 +864,7 @@ const TRANSLATIONS: Record<Language, Record<string, string>> = {
     'price.perOunce': '{price} / troy ounce',
     'price.asOf': 'As of {date}',
     'price.today': '{value} today',
+    'price.periodChange': '{range}: {value}',
     'price.noData': 'No price data',
     'price.spot': 'Spot',
 
@@ -1437,6 +1439,7 @@ const TRANSLATIONS: Record<Language, Record<string, string>> = {
     'price.perOunce': '{price} / onza troy',
     'price.asOf': 'A fecha {date}',
     'price.today': '{value} hoy',
+    'price.periodChange': '{range}: {value}',
     'price.noData': 'Sin datos de precio',
     'price.spot': 'Spot',
 
@@ -2016,6 +2019,7 @@ const TRANSLATIONS: Record<Language, Record<string, string>> = {
     'price.perOunce': '{price} / once troy',
     'price.asOf': 'Au {date}',
     'price.today': '{value} aujourd’hui',
+    'price.periodChange': '{range} : {value}',
     'price.noData': 'Aucune donnée de cours',
     'price.spot': 'Spot',
 

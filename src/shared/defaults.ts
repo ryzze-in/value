@@ -50,7 +50,7 @@ export function defaultSettings(): Settings {
   return {
     currency: 'EUR',
     theme: 'dark',
-    language: 'de',
+    language: 'en',
     refreshMinutes: 15,
     retailEnabled: true,
     visibleMetals: [...METALS],

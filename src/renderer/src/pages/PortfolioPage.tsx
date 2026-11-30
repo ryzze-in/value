@@ -8,7 +8,7 @@ import {
   Sparkles
 } from 'lucide-react'
 import { METALS, OVERVIEW_RANGES, type Holding, type OverviewRange } from '@shared/types'
-import { downsample } from '@shared/valuation'
+import { downsample, fxRateAt, seriesChange, seriesSince, todayKey } from '@shared/valuation'
 import { useApp } from '../store'
 import {
   deriveHistory,
@@ -50,11 +50,14 @@ export function PortfolioPage(): React.JSX.Element {
     () => (data ? deriveValuations(data, market) : []),
     [data, market]
   )
+  const rangeFrom = useMemo(
+    () => (data ? overviewRangeStart(overviewRange, data.holdings) : ''),
+    [data, overviewRange]
+  )
   const trend = useMemo(() => {
-    if (!data) return []
-    const from = overviewRangeStart(overviewRange, data.holdings)
-    return downsample(deriveHistory(data, market, from), 150)
-  }, [data, market, overviewRange])
+    if (!data || !rangeFrom) return []
+    return downsample(deriveHistory(data, market, rangeFrom), 150)
+  }, [data, market, rangeFrom])
 
   if (!data || !summary) return <></>
 
@@ -325,16 +328,32 @@ export function PortfolioPage(): React.JSX.Element {
       )}
 
       <section className={`metal-grid visible-${displayedMetals.length}`}>
-        {displayedMetals.map((metal) => (
-          <MetalPriceCard
-            key={metal}
-            metal={metal}
-            quote={market.quotes[metal]}
-            display={displayMetalPrice(market.quotes[metal], currency, market.fx)}
-            sparkline={sparklinePoints(market, metal)}
-            sourceLabel={market.historySources[metal]?.name ?? market.quotes[metal]?.sourceName}
-          />
-        ))}
+        {displayedMetals.map((metal) => {
+          const display = displayMetalPrice(market.quotes[metal], currency, market.fx)
+          const period = seriesChange(seriesSince(market.history[metal] ?? [], rangeFrom))
+          const fxRate = fxRateAt(currency, todayKey(), market.fx)
+          const changeAbs =
+            period && fxRate !== undefined ? period.changeAbs * fxRate : undefined
+          return (
+            <MetalPriceCard
+              key={metal}
+              metal={metal}
+              quote={market.quotes[metal]}
+              display={display}
+              range={overviewRange}
+              periodChange={
+                period
+                  ? {
+                      changePct: period.changePct,
+                      ...(changeAbs !== undefined ? { changeAbs } : {})
+                    }
+                  : undefined
+              }
+              sparkline={sparklinePoints(market, metal, rangeFrom)}
+              sourceLabel={market.historySources[metal]?.name ?? market.quotes[metal]?.sourceName}
+            />
+          )
+        })}
       </section>
 
       {hasHoldings && (

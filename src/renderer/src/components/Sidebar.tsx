@@ -113,7 +113,7 @@ export function Sidebar(): React.JSX.Element {
           <Lock size={16} />
           {t('nav.lock')}
         </button>
-        <div className="sidebar-meta">value v0.4 · {t('common.local')}</div>
+        <div className="sidebar-meta">value v0.5 · {t('common.local')}</div>
       </div>
     </aside>
   )
