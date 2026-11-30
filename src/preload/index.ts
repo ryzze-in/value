@@ -28,6 +28,9 @@ const api: ValueApi = {
   },
   sources: {
     test: (args) => ipcRenderer.invoke('sources:test', args)
+  },
+  updates: {
+    check: (feedUrl) => ipcRenderer.invoke('updates:check', feedUrl)
   }
 }
 

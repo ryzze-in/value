@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { createEmptyData } from '../src/shared/defaults'
 import { parseAppData } from '../src/shared/schema'
+import { DEFAULT_UPDATE_FEED_URL } from '../src/shared/update'
 
 describe('portfolio schema', () => {
   it('accepts the default data', () => {
     const data = createEmptyData()
     expect(data.settings.language).toBe('en')
+    expect(data.settings.updateCheckHours).toBe(24)
+    expect(data.settings.updateFeedUrl).toBe(DEFAULT_UPDATE_FEED_URL)
     expect(parseAppData(data).settings.currency).toBe('EUR')
     expect(parseAppData(data).settings.language).toBe('en')
+    expect(parseAppData(data).settings.updateCheckHours).toBe(24)
   })
 
   it('rejects negative quantities and invalid currencies', () => {
@@ -63,6 +67,8 @@ describe('portfolio schema', () => {
     expect(parsed.settings.retailEnabled).toBe(true)
     expect(parsed.settings.language).toBe('en')
     expect(parsed.settings.overviewRange).toBe('3M')
+    expect(parsed.settings.updateCheckHours).toBe(24)
+    expect(parsed.settings.updateFeedUrl).toBe(DEFAULT_UPDATE_FEED_URL)
     expect(parsed.settings.visibleMetals).toEqual(['gold', 'silver', 'platinum'])
     expect(parsed.holdings[0]?.priceMode).toBeUndefined()
     expect(parsed.sales).toEqual([])

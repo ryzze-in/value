@@ -71,6 +71,12 @@ async function prepareDemoSession(): Promise<void> {
       .filter((metal) => metal === 'gold' || metal === 'silver' || metal === 'platinum')
     if (visible.length > 0) data.settings.visibleMetals = visible
   }
+  const updateUrl = process.env.VALUE_DEMO_UPDATE_URL
+  if (updateUrl) data.settings.updateFeedUrl = updateUrl
+  const updateHours = Number(process.env.VALUE_DEMO_UPDATE_HOURS)
+  if (Number.isFinite(updateHours) && updateHours >= 0 && updateHours <= 8760) {
+    data.settings.updateCheckHours = updateHours
+  }
   await createVaultSession(demoPath, 'demo-password', data)
 }
 
@@ -174,6 +180,12 @@ async function captureScreenshot(window: BrowserWindow): Promise<void> {
         )
         await new Promise((resolve) => setTimeout(resolve, 900))
       }
+      if (!app.isPackaged && process.env.VALUE_DEMO_ACTION === 'check-updates') {
+        await window.webContents.executeJavaScript(
+          `document.querySelector('.update-check-button')?.click()`
+        )
+        await new Promise((resolve) => setTimeout(resolve, 1800))
+      }
       if (!app.isPackaged && process.env.VALUE_DEMO_ACTION === 'password') {
         await window.webContents.executeJavaScript(
           `document.querySelector('.button-row .button.secondary.small')?.click()`
@@ -209,6 +221,12 @@ async function captureScreenshot(window: BrowserWindow): Promise<void> {
       if (!app.isPackaged && process.env.VALUE_DEMO_SCROLL === 'holdings') {
         await window.webContents.executeJavaScript(
           `document.querySelector('.app-main').scrollTop = 760`
+        )
+        await new Promise((resolve) => setTimeout(resolve, 500))
+      }
+      if (!app.isPackaged && process.env.VALUE_DEMO_SCROLL === 'updates') {
+        await window.webContents.executeJavaScript(
+          `document.querySelector('.app-main').scrollTop = 99999`
         )
         await new Promise((resolve) => setTimeout(resolve, 500))
       }

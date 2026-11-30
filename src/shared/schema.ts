@@ -10,6 +10,7 @@ import {
   type AppData,
   type SourceConfig
 } from './types'
+import { DEFAULT_UPDATE_FEED_URL } from './update'
 
 const isoDate = z
   .string()
@@ -81,6 +82,8 @@ export const SettingsSchema = z.object({
   retailEnabled: z.boolean().default(true),
   visibleMetals: z.array(metalSchema).min(1).default([...METALS]),
   overviewRange: z.enum(OVERVIEW_RANGES).default('3M'),
+  updateCheckHours: z.number().int().min(0).max(8760).default(24),
+  updateFeedUrl: z.string().trim().max(1000).default(DEFAULT_UPDATE_FEED_URL),
   sources: z.array(SourceConfigSchema).max(50)
 })
 

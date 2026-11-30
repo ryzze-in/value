@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { createEmptyData, createSampleData, defaultSettings } from '@shared/defaults'
 import { applySaleToHoldings, findHoldingGroup } from '@shared/holdings'
-import { METALS, type AppData, type Currency, type FetchWarning, type Holding, type Language, type Metal, type PriceQuote, type RetailQuote, type SaleRecord, type Settings, type SourceConfig, type VaultInfo } from '@shared/types'
+import { METALS, type AppData, type Currency, type FetchWarning, type Holding, type Language, type Metal, type PriceQuote, type RetailQuote, type SaleRecord, type Settings, type SourceConfig, type UpdateCheckResult, type VaultInfo } from '@shared/types'
 import {
   activityStartDate,
   addDaysKey,
@@ -11,11 +11,23 @@ import {
 } from '@shared/valuation'
 import { errorText } from './lib/format'
 import { getLanguage, setLanguage, t } from './lib/i18n'
+import {
+  cacheUpdate,
+  markUpdateNotified,
+  readCachedUpdate,
+  wasUpdateNotified
+} from './lib/updates'
+import { updateErrorText } from './lib/updateMessages'
 import { applyTheme, resolveTheme } from './lib/theme'
 
 export type Page = 'portfolio' | 'history' | 'settings'
 export type SaveState = 'idle' | 'saving' | 'saved' | 'error'
 export type ToastKind = 'info' | 'success' | 'error'
+
+export interface UpdateState {
+  checking: boolean
+  result: UpdateCheckResult | null
+}
 
 export interface Toast {
   id: number
@@ -47,6 +59,8 @@ interface AppStore {
   recentLoading: boolean
   saveState: SaveState
   lastSavedAt: string | null
+  appVersion: string
+  update: UpdateState
   toasts: Toast[]
   startupError: string | null
   refreshQueued: 'market' | 'quotes' | null
@@ -59,6 +73,8 @@ interface AppStore {
   deleteRecent: (path: string) => Promise<void>
   setPage: (page: Page) => void
   setUiLanguage: (language: Language) => void
+  checkForUpdates: (manual?: boolean) => Promise<void>
+  maybeCheckForUpdates: () => Promise<void>
   saveNow: () => Promise<void>
   refreshMarket: () => Promise<void>
   refreshQuotes: () => Promise<void>
@@ -67,7 +83,7 @@ interface AppStore {
   deleteHolding: (id: string) => void
   sellHolding: (groupKey: string, quantity: number, sale: SaleRecord) => void
   loadSample: () => void
-  updateSettings: (patch: Partial<Pick<Settings, 'currency' | 'theme' | 'refreshMinutes' | 'retailEnabled' | 'language' | 'visibleMetals' | 'overviewRange'>>) => void
+  updateSettings: (patch: Partial<Pick<Settings, 'currency' | 'theme' | 'refreshMinutes' | 'retailEnabled' | 'language' | 'visibleMetals' | 'overviewRange' | 'updateCheckHours' | 'updateFeedUrl'>>) => void
   setSources: (sources: SourceConfig[]) => void
   addSource: (source: SourceConfig) => void
   updateSource: (id: string, patch: Partial<SourceConfig>) => void
@@ -107,6 +123,8 @@ export const useApp = create<AppStore>((set, get) => ({
   recentLoading: false,
   saveState: 'idle',
   lastSavedAt: null,
+  appVersion: '',
+  update: { checking: false, result: readCachedUpdate() },
   toasts: [],
   startupError: null,
   refreshQueued: null,
@@ -114,6 +132,15 @@ export const useApp = create<AppStore>((set, get) => ({
   async start() {
     set({ boot: 'loading', startupError: null })
     try {
+      const info = await window.api.app.info().catch(() => null)
+      if (info) {
+        const cached = get().update.result
+        const result = cached && cached.currentVersion === info.version ? cached : null
+        set({
+          appVersion: info.version,
+          update: { ...get().update, result }
+        })
+      }
       const session = await window.api.vault.session()
       if (session) {
         set({
@@ -128,6 +155,7 @@ export const useApp = create<AppStore>((set, get) => ({
         setLanguage(session.data.settings.language)
         applyTheme(session.data.settings.theme)
         void get().refreshMarket()
+        void get().maybeCheckForUpdates()
       } else {
         set({ boot: 'ready', locked: true })
         void get().loadRecent()
@@ -157,6 +185,7 @@ export const useApp = create<AppStore>((set, get) => ({
     applyTheme(session.data.settings.theme)
     setLanguage(session.data.settings.language)
     void get().refreshMarket()
+    void get().maybeCheckForUpdates()
     get().pushToast(t('portfolio.created'), 'success')
   },
 
@@ -177,6 +206,7 @@ export const useApp = create<AppStore>((set, get) => ({
     applyTheme(session.data.settings.theme)
     setLanguage(session.data.settings.language)
     void get().refreshMarket()
+    void get().maybeCheckForUpdates()
   },
 
   async lock() {
@@ -224,6 +254,61 @@ export const useApp = create<AppStore>((set, get) => ({
   setUiLanguage(language) {
     setLanguage(language)
     set({ language })
+  },
+
+  async checkForUpdates(manual = false) {
+    const { data, update } = get()
+    if (!data || update.checking) return
+    set({ update: { ...update, checking: true } })
+    let result: UpdateCheckResult
+    try {
+      result = await window.api.updates.check(data.settings.updateFeedUrl)
+    } catch (error) {
+      result = {
+        checkedAt: new Date().toISOString(),
+        currentVersion: get().appVersion || '0.0.0',
+        feedUrl: data.settings.updateFeedUrl,
+        updateAvailable: false,
+        errorCode: 'network',
+        errorDetail: errorText(error)
+      }
+    }
+    cacheUpdate(result)
+    set({ update: { checking: false, result } })
+
+    if (result.errorCode) {
+      if (manual) {
+        get().pushToast(
+          t('updates.checkFailedToast', { message: updateErrorText(result, t) }),
+          'error'
+        )
+      }
+      return
+    }
+    if (result.updateAvailable && result.latestVersion) {
+      if (manual || !wasUpdateNotified(result.latestVersion)) {
+        markUpdateNotified(result.latestVersion)
+        get().pushToast(
+          t('updates.availableToast', { version: result.latestVersion }),
+          'info'
+        )
+      }
+    } else if (manual) {
+      get().pushToast(t('updates.upToDateToast'), 'success')
+    }
+  },
+
+  async maybeCheckForUpdates() {
+    const { data, sessionPath, update } = get()
+    if (!data || !sessionPath || update.checking) return
+    const hours = data.settings.updateCheckHours
+    if (hours <= 0) return
+    const last =
+      update.result && update.result.feedUrl === data.settings.updateFeedUrl.trim()
+        ? Date.parse(update.result.checkedAt)
+        : Number.NaN
+    if (Number.isFinite(last) && Date.now() - last < hours * 3_600_000) return
+    await get().checkForUpdates(false)
   },
 
   async saveNow() {

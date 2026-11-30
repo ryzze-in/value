@@ -5,6 +5,7 @@ import {
   ArrowUp,
   CheckCircle2,
   Database,
+  Download,
   Euro,
   ExternalLink,
   FlaskConical,
@@ -36,7 +37,9 @@ import {
 } from '@shared/types'
 import { useApp } from '../store'
 import { errorText, formatDateTime, formatMoney } from '../lib/format'
+import { updateErrorText } from '../lib/updateMessages'
 import { useI18n, type TranslateFn } from '../lib/useI18n'
+import { DEFAULT_UPDATE_FEED_URL } from '@shared/update'
 import { PageHeader } from '../components/PageHeader'
 import { SourceModal } from '../components/SourceModal'
 import { PasswordModal } from '../components/PasswordModal'
@@ -44,6 +47,24 @@ import { ConfirmDialog } from '../components/ConfirmDialog'
 import { MetalBadge } from '../components/MetalBadge'
 
 const REFRESH_OPTIONS = [0, 5, 15, 30, 60]
+const UPDATE_INTERVALS = [0, 12, 24, 72, 168] as const
+
+function updateIntervalLabel(hours: number, t: TranslateFn): string {
+  switch (hours) {
+    case 0:
+      return t('settings.updateOff')
+    case 12:
+      return t('settings.updateEvery12Hours')
+    case 24:
+      return t('settings.updateDaily')
+    case 72:
+      return t('settings.updateEvery3Days')
+    case 168:
+      return t('settings.updateWeekly')
+    default:
+      return t('settings.updateEveryHours', { hours })
+  }
+}
 const BUILT_IN_IDS = new Set([
   'yahoo-finance',
   'gold-api',
@@ -88,6 +109,9 @@ export function SettingsPage(): React.JSX.Element {
   const saveNow = useApp((state) => state.saveNow)
   const lock = useApp((state) => state.lock)
   const pushToast = useApp((state) => state.pushToast)
+  const appVersion = useApp((state) => state.appVersion)
+  const update = useApp((state) => state.update)
+  const checkForUpdates = useApp((state) => state.checkForUpdates)
   const { t } = useI18n()
 
   const [info, setInfo] = useState<{ version: string; platform: string } | null>(null)
@@ -115,6 +139,22 @@ export function SettingsPage(): React.JSX.Element {
     sources.length > 0 ? Math.max(...sources.map((source) => source.priority)) + 10 : 10
 
   if (!data) return <></>
+
+  const currentVersion = appVersion || info?.version || '–'
+  const updateResult =
+    update.result && update.result.feedUrl === data.settings.updateFeedUrl.trim()
+      ? update.result
+      : null
+  const lastChecked = updateResult?.checkedAt
+  const updateStatus = update.checking
+    ? 'checking'
+    : updateResult?.errorCode
+      ? 'error'
+      : updateResult?.updateAvailable
+        ? 'available'
+        : updateResult
+          ? 'current'
+          : 'idle'
 
   async function handleTest(source: SourceConfig): Promise<void> {
     setTestingId(source.id)
@@ -534,6 +574,125 @@ export function SettingsPage(): React.JSX.Element {
         </div>
       </section>
 
+      <section className="settings-card updates-card">
+        <div className="settings-card-head with-actions">
+          <span className="settings-icon">
+            <Download size={17} />
+          </span>
+          <div className="grow">
+            <h2>{t('settings.updatesTitle')}</h2>
+            <p>{t('settings.updatesText')}</p>
+          </div>
+          <button
+            type="button"
+            className="button primary small update-check-button"
+            onClick={() => void checkForUpdates(true)}
+            disabled={update.checking}
+          >
+            <RefreshCw size={15} className={update.checking ? 'spin' : ''} />
+            {update.checking ? t('settings.checkingUpdates') : t('settings.checkNow')}
+          </button>
+        </div>
+
+        <div className="update-grid">
+          <div className="field">
+            <label htmlFor="settings-update-frequency">{t('settings.updateFrequency')}</label>
+            <select
+              id="settings-update-frequency"
+              value={data.settings.updateCheckHours}
+              onChange={(event) =>
+                updateSettings({ updateCheckHours: Number(event.target.value) })
+              }
+            >
+              {UPDATE_INTERVALS.map((hours) => (
+                <option key={hours} value={hours}>
+                  {updateIntervalLabel(hours, t)}
+                </option>
+              ))}
+            </select>
+            <span className="field-hint">{t('settings.updateFrequencyHint')}</span>
+          </div>
+
+          <div className="field">
+            <label htmlFor="settings-update-feed">{t('settings.updateFeed')}</label>
+            <input
+              id="settings-update-feed"
+              value={data.settings.updateFeedUrl}
+              onChange={(event) => updateSettings({ updateFeedUrl: event.target.value })}
+              placeholder={DEFAULT_UPDATE_FEED_URL}
+              spellCheck={false}
+            />
+            <span className="field-hint">{t('settings.updateFeedHint')}</span>
+          </div>
+        </div>
+
+        <div className={`update-status ${updateStatus}`}>
+          <span className="update-status-icon">
+            {update.checking ? (
+              <Loader2 size={18} className="spin" />
+            ) : updateStatus === 'error' ? (
+              <AlertTriangle size={18} />
+            ) : updateStatus === 'available' ? (
+              <Download size={18} />
+            ) : (
+              <CheckCircle2 size={18} />
+            )}
+          </span>
+          <div className="update-status-copy">
+            <strong>
+              {update.checking
+                ? t('updates.checking')
+                : updateStatus === 'error'
+                  ? t('updates.checkFailed')
+                  : updateStatus === 'available'
+                    ? t('updates.available', {
+                        version: updateResult?.latestVersion ?? '–'
+                      })
+                    : updateStatus === 'current'
+                      ? t('updates.upToDate')
+                      : t('updates.notChecked')}
+            </strong>
+            <span>
+              {update.checking
+                ? t('updates.checkingHint')
+                : updateStatus === 'error' && updateResult
+                  ? updateErrorText(updateResult, t)
+                  : updateStatus === 'available'
+                    ? t('updates.availableHint')
+                    : updateStatus === 'current'
+                      ? t('updates.upToDateHint')
+                      : t('updates.notCheckedHint')}
+            </span>
+          </div>
+          <div className="update-status-meta">
+            <span>{t('updates.currentVersion', { version: currentVersion })}</span>
+            {updateResult?.latestVersion && (
+              <span>{t('updates.latestVersion', { version: updateResult.latestVersion })}</span>
+            )}
+            <span>
+              {lastChecked
+                ? t('updates.lastChecked', { date: formatDateTime(lastChecked) })
+                : t('updates.neverChecked')}
+            </span>
+            {data.settings.updateCheckHours === 0 && (
+              <span className="update-auto-off">{t('updates.autoDisabled')}</span>
+            )}
+          </div>
+          {updateResult?.updateAvailable && updateResult.downloadUrl && (
+            <button
+              type="button"
+              className="button secondary small update-download-button"
+              onClick={() => {
+                if (updateResult.downloadUrl) void openLink(updateResult.downloadUrl)
+              }}
+            >
+              <ExternalLink size={15} />
+              {t('updates.openDownload')}
+            </button>
+          )}
+        </div>
+      </section>
+
       <section className="settings-card about-card">
         <div className="settings-card-head">
           <span className="settings-icon">
@@ -543,7 +702,7 @@ export function SettingsPage(): React.JSX.Element {
             <h2>{t('settings.aboutTitle')}</h2>
             <p>
               {t('settings.aboutText', {
-                version: info?.version ?? '0.5.0',
+                version: info?.version ?? '0.6.0',
                 platform: info?.platform ?? '–'
               })}
             </p>

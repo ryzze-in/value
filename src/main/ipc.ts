@@ -23,6 +23,8 @@ import type {
 } from '../shared/types'
 import { addRecent, forgetRecent, recentVaults } from './app-state'
 import { fetchFx, fetchHistory, fetchQuotes, fetchRetailQuotes, testSource } from './market'
+import { checkForUpdates } from './updates'
+import { appVersion } from './version'
 import {
   changeVaultPassword,
   createVaultSession,
@@ -98,7 +100,7 @@ function dialogTexts(language: unknown): (typeof DIALOG_TEXTS)[Language] {
 
 export function registerIpc(): void {
   ipcMain.handle('app:info', () => ({
-    version: app.getVersion(),
+    version: appVersion(),
     platform: process.platform
   }))
 
@@ -215,5 +217,10 @@ export function registerIpc(): void {
   ipcMain.handle('sources:test', async (_event, args: unknown) => {
     if (!isRecord(args)) throw new Error('Ungültige Anfrage.')
     return testSource(args as unknown as SourceTestArgs)
+  })
+
+  ipcMain.handle('updates:check', async (_event, feedUrl: unknown) => {
+    if (typeof feedUrl !== 'string') throw new Error('Ungültige Update-URL.')
+    return checkForUpdates(feedUrl)
   })
 }

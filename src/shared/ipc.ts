@@ -10,6 +10,7 @@ import type {
   SourceTestArgs,
   SourceTestResult,
   UnlockVaultArgs,
+  UpdateCheckResult,
   VaultInfo,
   VaultSessionInfo
 } from './types'
@@ -46,6 +47,9 @@ export interface ValueApi {
   }
   sources: {
     test: (args: SourceTestArgs) => Promise<SourceTestResult>
+  }
+  updates: {
+    check: (feedUrl: string) => Promise<UpdateCheckResult>
   }
 }
 

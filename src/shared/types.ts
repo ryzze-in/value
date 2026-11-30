@@ -137,7 +137,31 @@ export interface Settings {
   visibleMetals: Metal[]
   /** Time range used by the overview value chart. */
   overviewRange: OverviewRange
+  /** Hours between automatic update checks; 0 disables automatic checks. */
+  updateCheckHours: number
+  /** Public JSON manifest or GitHub release endpoint used for update checks. */
+  updateFeedUrl: string
   sources: SourceConfig[]
+}
+
+export type UpdateCheckErrorCode =
+  | 'no-feed'
+  | 'invalid-url'
+  | 'http'
+  | 'network'
+  | 'invalid-manifest'
+
+export interface UpdateCheckResult {
+  checkedAt: string
+  currentVersion: string
+  feedUrl: string
+  latestVersion?: string
+  updateAvailable: boolean
+  downloadUrl?: string
+  notes?: string
+  publishedAt?: string
+  errorCode?: UpdateCheckErrorCode
+  errorDetail?: string
 }
 
 export interface AppData {

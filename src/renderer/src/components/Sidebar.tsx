@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { LayoutDashboard, Lock, Settings, TrendingUp } from 'lucide-react'
+import { LayoutDashboard, Lock, Settings, TrendingUp, Download } from 'lucide-react'
 import { METALS, METAL_META } from '@shared/types'
 import { useApp } from '../store'
 import { displayMetalPrice } from '../lib/derive'
@@ -22,6 +22,7 @@ export function Sidebar(): React.JSX.Element {
   const saveState = useApp((state) => state.saveState)
   const lock = useApp((state) => state.lock)
   const pushToast = useApp((state) => state.pushToast)
+  const update = useApp((state) => state.update)
   const { t } = useI18n()
 
   const theme = data?.settings.theme ?? 'dark'
@@ -34,6 +35,12 @@ export function Sidebar(): React.JSX.Element {
         : saveState === 'saved'
           ? t('common.saved')
           : t('common.ready')
+  const updateVersion =
+    data &&
+    update.result?.updateAvailable &&
+    update.result.feedUrl === data.settings.updateFeedUrl.trim()
+      ? update.result.latestVersion
+      : undefined
 
   async function handleLock(): Promise<void> {
     try {
@@ -104,6 +111,17 @@ export function Sidebar(): React.JSX.Element {
       </div>
 
       <div className="sidebar-footer">
+        {updateVersion && (
+          <button
+            type="button"
+            className="sidebar-update"
+            onClick={() => setPage('settings')}
+            title={t('updates.available', { version: updateVersion })}
+          >
+            <Download size={14} />
+            <span>{t('nav.updateAvailable', { version: updateVersion })}</span>
+          </button>
+        )}
         <div className={`save-indicator ${saveState}`}>
           <span className="save-dot" />
           <span>{saveLabel}</span>
@@ -113,7 +131,7 @@ export function Sidebar(): React.JSX.Element {
           <Lock size={16} />
           {t('nav.lock')}
         </button>
-        <div className="sidebar-meta">value v0.5 · {t('common.local')}</div>
+        <div className="sidebar-meta">value v0.6 · {t('common.local')}</div>
       </div>
     </aside>
   )

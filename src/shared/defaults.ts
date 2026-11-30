@@ -1,5 +1,6 @@
 import { METALS, type AppData, type Holding, type Settings, type SourceConfig } from './types'
 import { catalogItem } from './catalog'
+import { DEFAULT_UPDATE_FEED_URL } from './update'
 
 export const DEFAULT_SOURCES: SourceConfig[] = [
   {
@@ -55,6 +56,8 @@ export function defaultSettings(): Settings {
     retailEnabled: true,
     visibleMetals: [...METALS],
     overviewRange: '3M',
+    updateCheckHours: 24,
+    updateFeedUrl: DEFAULT_UPDATE_FEED_URL,
     sources: DEFAULT_SOURCES.map((source) => ({
       ...source,
       options: { ...source.options }

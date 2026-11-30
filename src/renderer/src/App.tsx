@@ -17,8 +17,10 @@ export default function App(): React.JSX.Element {
   const page = useApp((state) => state.page)
   const start = useApp((state) => state.start)
   const refreshQuotes = useApp((state) => state.refreshQuotes)
+  const maybeCheckForUpdates = useApp((state) => state.maybeCheckForUpdates)
   const started = useRef(false)
   const language = useApp((state) => state.data?.settings.language ?? state.language)
+  const hasData = Boolean(data)
 
   useEffect(() => {
     if (started.current) return
@@ -30,6 +32,14 @@ export default function App(): React.JSX.Element {
     setLanguage(language)
     document.title = `value – ${translate(language, 'app.tagline')}`
   }, [language])
+
+  useEffect(() => {
+    if (locked || !hasData) return
+    const timer = window.setInterval(() => {
+      void maybeCheckForUpdates()
+    }, 60 * 60 * 1000)
+    return () => window.clearInterval(timer)
+  }, [hasData, locked, maybeCheckForUpdates])
 
   const theme = data?.settings.theme ?? 'dark'
   useEffect(() => {

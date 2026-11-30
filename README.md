@@ -69,6 +69,11 @@ auf Deutsch, Englisch, Spanisch oder Französisch umstellen:
 - **Angezeigte Metalle:** In den Einstellungen lässt sich festlegen, welche Spotpreis-Karten
   (Gold, Silber, Platin) auf der Übersichtsseite erscheinen. Portfoliowert und Allokation
   bleiben davon unberührt.
+- **Update-Prüfung:** Die App kann automatisch nach neuen Versionen suchen – täglich,
+  alle 12 Stunden, alle 3 Tage, wöchentlich oder gar nicht. Zusätzlich gibt es einen
+  Button „Jetzt auf Updates prüfen“, die Anzeige der installierten und neuesten Version
+  sowie den Zeitpunkt der letzten Prüfung. Die Update-Quelle ist eine öffentliche
+  JSON-URL; das GitHub-Release-Format wird ebenfalls unterstützt.
 - **Datenquellenverwaltung:** Quellen priorisieren, aktivieren, testen, bearbeiten und eigene
   JSON-/CSV-Schnittstellen hinzufügen.
 - **Verschlüsselte Einzeldatei:** AES-256-GCM mit scrypt-Schlüsselableitung; automatische
@@ -125,8 +130,8 @@ npm run dist
 
 erzeugt unter `release/`:
 
-- `value-0.5.0-setup.exe` – Installer
-- `value-0.5.0-portable.exe` – portable Anwendung
+- `value-0.6.0-setup.exe` – Installer
+- `value-0.6.0-portable.exe` – portable Anwendung
 
 Die Builds sind nicht code-signiert; Windows SmartScreen kann daher warnen.
 Falls `electron-builder` den Electron-Download nicht abschließen kann, lässt sich die
@@ -268,6 +273,32 @@ Geräteauswahl bleibt über Neustarts erhalten und wird beim Anlegen eines neuen
 gespeicherte Sprache Vorrang. Zahlen, Datum und Währung folgen dem jeweiligen Locale
 (z. B. `22.025,13 €` vs. `€22,025.13`).
 
+## Update-Prüfung
+
+Unter **Einstellungen → Updates** lässt sich die automatische Prüfung konfigurieren
+(Aus, alle 12 Stunden, täglich, alle 3 Tage, wöchentlich). Beim Start und während die App
+geöffnet ist, wird eine fällige Prüfung ausgeführt. Der Button **Jetzt auf Updates prüfen**
+funktioniert unabhängig von der automatischen Einstellung. Angezeigt werden die installierte
+Version, die neueste gefundene Version, der Zeitpunkt der letzten Prüfung und – falls
+vorhanden – ein Download-Link.
+
+Die Update-Quelle ist eine öffentliche JSON-URL. Standardmäßig wird die GitHub-Release-API
+von `ryzze-in/value` verwendet. Da das Repository privat ist, muss für den produktiven
+Betrieb eine öffentlich erreichbare Manifest-URL eingetragen werden. Unterstützt wird ein
+kompaktes Manifest:
+
+```json
+{
+  "version": "0.6.0",
+  "url": "https://example.com/value-0.6.0-setup.exe",
+  "notes": "Änderungen dieser Version",
+  "publishedAt": "2026-12-01"
+}
+```
+
+Alternativ kann die Antwort einer GitHub-Release-API (Felder `tag_name`, `html_url`,
+`body`, `published_at`, `assets`) direkt verwendet werden.
+
 ## Bekannte Grenzen / Roadmap
 
 - Standardhistorie nutzt COMEX-Futures (Yahoo) als Näherung; Spot-Historie über eine
@@ -285,5 +316,5 @@ gespeicherte Sprache Vorrang. Zahlen, Datum und Währung folgen dem jeweiligen L
 
 ## Lizenz / Status
 
-Privates Projekt unter `ryzze-in/value`. Version 0.5.0. Nutzung auf eigene Verantwortung;
+Privates Projekt unter `ryzze-in/value`. Version 0.6.0. Nutzung auf eigene Verantwortung;
 Datenquellen unterliegen den Bedingungen der jeweiligen Anbieter.
