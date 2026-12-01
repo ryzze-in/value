@@ -1,6 +1,6 @@
 {
   "name": "value",
-  "version": "0.6.0",
+  "version": "1.0.1",
   "description": "value – privates Edelmetall-Portfolio, verschlüsselt und plattformübergreifend",
   "main": "./out/main/index.js",
   "author": "ryzze.in",
@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",
     "test:watch": "vitest",
+    "update:manifest": "node scripts/prepare-update-manifest.mjs",
     "dist": "npm run build && electron-builder --win",
     "dist:dir": "npm run build && electron-builder --dir",
     "dist:mac": "npm run build && electron-builder --mac",

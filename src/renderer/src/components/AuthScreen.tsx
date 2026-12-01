@@ -145,7 +145,7 @@ export function AuthScreen(): React.JSX.Element {
       <section className="auth-brand">
         <div className="auth-brand-top">
           <Logo size={40} wordmark />
-          <span className="auth-version">v0.6</span>
+          <span className="auth-version">v1.0.1</span>
         </div>
         <div className="auth-copy">
           <span className="eyebrow">{t('auth.eyebrow')}</span>

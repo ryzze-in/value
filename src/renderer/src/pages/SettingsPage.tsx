@@ -702,7 +702,7 @@ export function SettingsPage(): React.JSX.Element {
             <h2>{t('settings.aboutTitle')}</h2>
             <p>
               {t('settings.aboutText', {
-                version: info?.version ?? '0.6.0',
+                version: info?.version ?? '1.0.1',
                 platform: info?.platform ?? '–'
               })}
             </p>

@@ -130,8 +130,8 @@ npm run dist
 
 erzeugt unter `release/`:
 
-- `value-0.6.0-setup.exe` – Installer
-- `value-0.6.0-portable.exe` – portable Anwendung
+- `value-1.0.1-setup.exe` – Installer
+- `value-1.0.1-portable.exe` – portable Anwendung
 
 Die Builds sind nicht code-signiert; Windows SmartScreen kann daher warnen.
 Falls `electron-builder` den Electron-Download nicht abschließen kann, lässt sich die
@@ -289,8 +289,8 @@ kompaktes Manifest:
 
 ```json
 {
-  "version": "0.6.0",
-  "url": "https://example.com/value-0.6.0-setup.exe",
+  "version": "1.0.1",
+  "url": "https://example.com/value-1.0.1-setup.exe",
   "notes": "Änderungen dieser Version",
   "publishedAt": "2026-12-01"
 }
@@ -298,6 +298,10 @@ kompaktes Manifest:
 
 Alternativ kann die Antwort einer GitHub-Release-API (Felder `tag_name`, `html_url`,
 `body`, `published_at`, `assets`) direkt verwendet werden.
+
+Das Manifest verwendet `url` für den Download-Link. Der Schlüssel `update_url` wird nicht
+verwendet. `npm run update:manifest` erzeugt `release/latest.json` aus der aktuellen
+`package.json` und prüft die generierten Manifeste auf unerwünschte `update_url`-Einträge.
 
 ## Bekannte Grenzen / Roadmap
 
@@ -316,5 +320,5 @@ Alternativ kann die Antwort einer GitHub-Release-API (Felder `tag_name`, `html_u
 
 ## Lizenz / Status
 
-Privates Projekt unter `ryzze-in/value`. Version 0.6.0. Nutzung auf eigene Verantwortung;
+Privates Projekt unter `ryzze-in/value`. Version 1.0.1. Nutzung auf eigene Verantwortung;
 Datenquellen unterliegen den Bedingungen der jeweiligen Anbieter.

@@ -79,8 +79,8 @@ function assetUrl(assets: unknown): string | undefined {
 /**
  * Accepts both a compact value update manifest and a GitHub release response.
  *
- * Compact: { "version": "0.6.0", "url": "https://…", "notes": "…", "publishedAt": "…" }
- * GitHub:  { "tag_name": "v0.6.0", "html_url": "https://…", "body": "…", "published_at": "…" }
+ * Compact: { "version": "1.0.1", "url": "https://…", "notes": "…", "publishedAt": "…" }
+ * GitHub:  { "tag_name": "v1.0.1", "html_url": "https://…", "body": "…", "published_at": "…" }
  */
 export function parseUpdateManifest(json: unknown): UpdateManifest | undefined {
   if (!json || typeof json !== 'object' || Array.isArray(json)) return undefined
